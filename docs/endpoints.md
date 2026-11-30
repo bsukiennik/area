@@ -70,29 +70,29 @@ These two routes are here in case we want to represent the workflows as nodes in
 ### Triggers
 
 Triggers are at the root of a workflow. The following routes will be implemented:
-- `workflows/triggers` -> GET all triggers
-- `workflows/triggers` -> POST create a trigger
-- `workflows/triggers/:id` -> GET a specific trigger
-- `workflows/triggers/:id` -> PATCH a specific trigger
-- `workflows/triggers/:id` -> DELETE a specific trigger
+- `/workflows/triggers` -> GET all triggers
+- `/workflows/triggers` -> POST create a trigger
+- `/workflows/triggers/:id` -> GET a specific trigger
+- `/workflows/triggers/:id` -> PATCH a specific trigger
+- `/workflows/triggers/:id` -> DELETE a specific trigger
 
 ### Reactions
 
 Reactions are executed at the end of a workflow. The following routes will be implemented:
-- `workflows/reactions` -> GET all reactions
-- `workflows/reactions` -> POST create a reaction
-- `workflows/reactions/:id` -> GET a specific reaction
-- `workflows/reactions/:id` -> PATCH a specific reaction
-- `workflows/reactions/:id` -> DELETE a specific reaction
+- `/workflows/reactions` -> GET all reactions
+- `/workflows/reactions` -> POST create a reaction
+- `/workflows/reactions/:id` -> GET a specific reaction
+- `/workflows/reactions/:id` -> PATCH a specific reaction
+- `/workflows/reactions/:id` -> DELETE a specific reaction
 
 ### Conditions
 
 Conditions are what stops or authorizes a workflow to reach a reaction. They are optional. The following routes will be implemented:
-- `workflows/conditions` -> GET all conditions
-- `workflows/conditions` -> POST create a condition
-- `workflows/conditions/:id` -> GET a specific condition
-- `workflows/conditions/:id` -> PATCH a specific condition
-- `workflows/conditions/:id` -> DELETE a specific condition
+- `/workflows/conditions` -> GET all conditions
+- `/workflows/conditions` -> POST create a condition
+- `/workflows/conditions/:id` -> GET a specific condition
+- `/workflows/conditions/:id` -> PATCH a specific condition
+- `/workflows/conditions/:id` -> DELETE a specific condition
 
 ## OAuth
 
