@@ -38,12 +38,12 @@ User related routes will be implemented:
 
 ## Services
 
-Users will connect to external services, and could do so with multiple account on the same service. The following routes will be implemented:
+Users will connect to external services. The following routes will be implemented:
 - `/services` -> GET all services
 - `/services/:id` -> GET specific service
 - `/services/connections` -> GET all user services' connections
 - `/services/:id/connect` -> POST connect to a service
-- `/services/connections/:id` -> DELETE from a service
+- `/services/connections/:id` -> DELETE disconnect from a service
 - `/services/:id/actions` -> GET available services Actions
 
 ## Webhooks
