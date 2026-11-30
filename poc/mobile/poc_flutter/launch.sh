@@ -1,1 +1,1 @@
-emulator -avd Medium_Phone_API_37.0 -gpu swiftshader
+emulator -avd medium_phone -gpu swiftshader

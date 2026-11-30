@@ -1,5 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'models/graph.dart';
+import 'widgets/graph_edges_painter.dart';
+import 'widgets/graph_node_card.dart';
+
 void main() {
   runApp(const MyApp());
 }
@@ -7,115 +11,288 @@ void main() {
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
-  // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Flutter Demo',
+      title: 'Graph Builder (Flutter)',
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF2563EB)),
+        scaffoldBackgroundColor: const Color(0xFFE2E8F0),
       ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
+      home: const GraphBuilderPage(),
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
+class GraphBuilderPage extends StatefulWidget {
+  const GraphBuilderPage({super.key});
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  State<GraphBuilderPage> createState() => _GraphBuilderPageState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
+class _GraphBuilderPageState extends State<GraphBuilderPage> {
+  List<GraphNode> _nodes = const [
+    GraphNode(id: 'node-start', label: 'Node 1', position: Offset(28, 110)),
+  ];
+  List<GraphEdge> _edges = const [];
+  bool _linkMode = false;
+  String? _linkSourceId;
+  int _nextId = 1;
 
-  void _incrementCounter() {
+  String _newId(String prefix) => '$prefix-${_nextId++}';
+
+  void _addNode() {
     setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
+      final count = _nodes.length;
+      _nodes = [
+        ..._nodes,
+        GraphNode(
+          id: _newId('node'),
+          label: 'Node ${count + 1}',
+          position: Offset(28 + (count % 2) * 180, 110 + (count ~/ 2) * 96),
+        ),
+      ];
     });
+  }
+
+  void _moveNode(String id, Offset delta) {
+    setState(() {
+      _nodes = [
+        for (final node in _nodes)
+          node.id == id
+              ? node.copyWith(position: node.position + delta)
+              : node,
+      ];
+    });
+  }
+
+  void _renameNode(String id, String label) {
+    setState(() {
+      _nodes = [
+        for (final node in _nodes)
+          node.id == id ? node.copyWith(label: label) : node,
+      ];
+    });
+  }
+
+  void _deleteNode(String id) {
+    setState(() {
+      _nodes = _nodes.where((node) => node.id != id).toList();
+      _edges = _edges
+          .where((edge) => edge.source != id && edge.target != id)
+          .toList();
+      if (_linkSourceId == id) _linkSourceId = null;
+    });
+  }
+
+  void _deleteEdge(String id) {
+    setState(() {
+      _edges = _edges.where((edge) => edge.id != id).toList();
+    });
+  }
+
+  void _pickNode(String id) {
+    final source = _linkSourceId;
+    if (source == null) {
+      setState(() => _linkSourceId = id);
+      return;
+    }
+    if (source == id) {
+      setState(() => _linkSourceId = null);
+      return;
+    }
+    setState(() {
+      if (!hasEdge(_edges, source, id)) {
+        _edges = [
+          ..._edges,
+          GraphEdge(id: _newId('edge'), source: source, target: id),
+        ];
+      }
+      _linkSourceId = null;
+      _linkMode = false;
+    });
+  }
+
+  void _toggleLinkMode() {
+    setState(() {
+      _linkMode = !_linkMode;
+      _linkSourceId = null;
+    });
+  }
+
+  void _handleCanvasTap(Offset position) {
+    for (final node in _nodes) {
+      if (node.bounds.contains(position)) return;
+    }
+
+    final byId = {for (final node in _nodes) node.id: node};
+    GraphEdge? closest;
+    var closestDistance = 14.0;
+    for (final edge in _edges) {
+      final source = byId[edge.source];
+      final target = byId[edge.target];
+      if (source == null || target == null) continue;
+      final distance = distanceToSegment(position, source.center, target.center);
+      if (distance < closestDistance) {
+        closestDistance = distance;
+        closest = edge;
+      }
+    }
+    if (closest != null) _deleteEdge(closest.id);
   }
 
   @override
   Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
     return Scaffold(
-      appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
-      ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
+      body: SafeArea(
         child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: .center,
           children: [
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
+            _buildHeader(),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: _buildCanvas(),
+                ),
+              ),
             ),
+            _buildToolbar(),
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
+    );
+  }
+
+  Widget _buildHeader() {
+    final String hint;
+    if (_linkMode) {
+      hint = _linkSourceId != null
+          ? 'Now tap a second node to connect them.'
+          : 'Tap a node to start a connection.';
+    } else {
+      hint = 'Drag the grey bar to move · edit the name · tap a line to delete it.';
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Graph Builder (Flutter)',
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF0F172A),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            hint,
+            style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCanvas() {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapUp: (details) => _handleCanvasTap(details.localPosition),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          CustomPaint(
+            painter: GraphEdgesPainter(
+              nodes: _nodes,
+              edges: _edges,
+              linkSourceId: _linkSourceId,
+            ),
+          ),
+          if (_nodes.isEmpty)
+            const Center(
+              child: Text(
+                'No nodes yet. Tap “Add node”.',
+                style: TextStyle(color: Color(0xFF94A3B8)),
+              ),
+            ),
+          for (final node in _nodes)
+            GraphNodeCard(
+              key: ValueKey(node.id),
+              node: node,
+              linkMode: _linkMode,
+              isSource: _linkSourceId == node.id,
+              onDrag: (delta) => _moveNode(node.id, delta),
+              onLabelChanged: (label) => _renameNode(node.id, label),
+              onDelete: () => _deleteNode(node.id),
+              onPick: () => _pickNode(node.id),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildToolbar() {
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          Expanded(
+            child: SizedBox(
+              height: 48,
+              child: ElevatedButton(
+                onPressed: _addNode,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0F172A),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: const Text(
+                  '+ Add node',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: SizedBox(
+              height: 48,
+              child: OutlinedButton(
+                onPressed: _toggleLinkMode,
+                style: OutlinedButton.styleFrom(
+                  backgroundColor:
+                      _linkMode ? const Color(0xFF2563EB) : Colors.white,
+                  foregroundColor:
+                      _linkMode ? Colors.white : const Color(0xFF0F172A),
+                  side: BorderSide(
+                    color: _linkMode
+                        ? const Color(0xFF2563EB)
+                        : const Color(0xFFCBD5E1),
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: Text(
+                  _linkMode ? 'Cancel link' : 'Link nodes',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
