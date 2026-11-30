@@ -1,9 +1,9 @@
 <script setup>
 import { ref, markRaw } from 'vue'
 import { VueFlow, MarkerType, addEdge } from '@vue-flow/core'
-import EntryNode from './nodes/EntryNode.vue'
-import ConditionNode from './nodes/ConditionNode.vue'
-import FinalNode from './nodes/FinalNode.vue'
+import EntryNode from './EntryNode.vue'
+import ConditionNode from './ConditionNode.vue'
+import FinalNode from './FinalNode.vue'
 
 const nodeTypes = markRaw({
   entry: EntryNode,
@@ -18,7 +18,7 @@ function addNode(type) {
   nodes.value.push({
     id: crypto.randomUUID(),
     type,
-    position: { x: nodes.value.length * 220, y: 0 },
+    position: { x: 0, y: 0 },
     data: {},
   })
 }
@@ -32,7 +32,7 @@ function onConnect(connection) {
 </script>
 
 <template>
-  <div class="wrapper">
+  <div class="box">
     <VueFlow
       v-model:nodes="nodes"
       v-model:edges="edges"
@@ -50,13 +50,9 @@ function onConnect(connection) {
 </template>
 
 <style>
-.wrapper {
+.box {
   width: 1000px;
   height: 600px;
   border: 1px solid #000;
-}
-
-.buttons {
-  padding: 4px;
 }
 </style>

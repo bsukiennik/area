@@ -28,14 +28,14 @@
       {
         id: crypto.randomUUID(),
         type,
-        position: { x: nodes.length * 220, y: 0 },
+        position: { x: 0, y: 0 },
         data: {},
       },
     ]
   }
 </script>
 
-<div class="wrapper">
+<div class="box">
   <SvelteFlow
     bind:nodes
     bind:edges
@@ -53,13 +53,9 @@
 </div>
 
 <style>
-  .wrapper {
+  .box {
     width: 1000px;
     height: 600px;
     border: 1px solid #000;
-  }
-
-  .buttons {
-    padding: 4px;
   }
 </style>

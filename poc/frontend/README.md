@@ -35,10 +35,18 @@ React has an extern library called react flow that is very powerful to build wor
 Intergrating the react flow library was really simple and easy and it worked out the box.
 
 ### Vue.js
+Vue.js is easy to learn. The documentation is clear, but there is not that much help for this kind of project.
 
+Vue Flow works for a simple workflow. We can add nodes and connect them. But some small things take extra work, like `markRaw` for the node types and `connectable="single"` on the handles. Creating edge as a user seems difficult since the handle hitbox is really small. 
+
+Adding Vue Flow was not hard. The library implemetation is simple.
 
 ### Svelte
+Svelte is easy to learn. But it is a newer framework, so there are fewer examples.
 
+Svelte Flow can build the workflow. Nodes, handles, and edges are easy to use. But one rule was not built in: I had to write `isValidConnection` myself to stop more than one edge on a handle. The edge creation seems also really hard for the user.
+
+Adding Svelte Flow was ok. It worked, but the POC needed some custom code and the library didn't felt very complete.
 
 ---
 
