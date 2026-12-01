@@ -1,0 +1,5 @@
+# Python drivers used by the POC scripts.
+psycopg2-binary>=2.9      # PostgreSQL
+PyMySQL>=1.1              # MySQL
+pymongo>=4.8              # MongoDB
+SQLAlchemy>=2.0           # only for ORM_INTEGRATION.md example
