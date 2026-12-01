@@ -101,3 +101,5 @@ The main reasons for this decision are:
 7. **Security:** Go provides built-in cryptographic and TLS support, alongside libraries for authentication, authorization and input validation. These tools make it possible to implement the security requirements of the project while keeping the backend relatively simple.
 
 Although Node.js and Python offer larger ecosystems for certain integrations and rapid prototyping, Go provides a better balance between performance, concurrency, deployment simplicity and maintainability for this project.
+
+See the [POC report](poc-report.md) for more details.
