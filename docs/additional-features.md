@@ -15,54 +15,55 @@ This document presents our selection of additional features to implement in the 
 ```
 
 In our case we must deliver:
- - At least 5 services, with at least 3 that use OAuth2 as an authentification protocol
- - At least 10 actions and 10 reactions
- - At least 8 difficulty points
+- At least 5 services, with at least 3 that use OAuth2 as an authentification protocol
+- At least 10 actions and 10 reactions
+- At least 8 difficulty points
 
 ## OAuth2 related service
 
 To complete the number of OAuth2 authorization requiered we plan to implement services such as:
- - Gihub
- - Discord
- - Google
+- Gihub
+- Discord
+- Google
 
 ## Selected Features
 
-### SYS-RELEASE
-Release automation
+#### All features chosen here are more described in the [subject](../subject/area-additional_features.pdf).
+
+### SYS-RELEASE - Release automation
+Create a github release at each commit on main, everything automated.
 
 **2 difficulty points**
 
 ---
-### SYS-HEALTH
-Health checks 
+### SYS-HEALTH - Health checks 
+A ```/health``` on the server that returns each dependency's health separately. The database container can be stopped by a failing status.
 
 **1 difficulty points**
 
 ---
-### ENG-ADMIN
-Administration area
+### ENG-ADMIN - Administration area
+Create an adminsitrator tab to manage other users and services. This tab can only be reached by an administrator user.
 
 **2 difficulty points**
 
 ---
-### SEC-AUTH
-Authentication hardening
+### SEC-AUTH - Authentication hardening
+Enhance the authentication protocol.
 
 **2 difficulty points**
 
 ---
-### SYS-K8S
-Container orchestration
+### SYS-K8S - Container orchestration
+Create a kubernetes deployement script for our app.
 
 **3 difficulty points**
 
 ---
-### ENG-ADR
-Architecture decision records
+### ENG-ADR - Architecture decision records
+Create documentation that records all architectural decisions and when each one was made.
 
 **2 difficulty points**
 
 ---
-
 ### All these features take us to a grand total of 12 difficulty points
