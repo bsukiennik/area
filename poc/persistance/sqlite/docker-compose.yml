@@ -1,0 +1,11 @@
+# SQLite is an embedded, file-based database: it has no server to start.
+# This compose file is OPTIONAL - it runs the same scripts inside a Python
+# container against a file in ./data. `python sqlite/benchmark.py` on the
+# host does the same thing with zero setup.
+services:
+  sqlite:
+    image: python:3.12-alpine
+    working_dir: /poc
+    volumes:
+      - ../:/poc
+    command: ["python", "sqlite/benchmark.py", "--rows", "2000"]
