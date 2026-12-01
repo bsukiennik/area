@@ -120,3 +120,5 @@ The main reasons for this decision are:
 6. **Deployment:** Vite produces static production files that can easily be served through Nginx and packaged with Docker.
 
 Although Vue and Svelte offer simpler development experiences, React offers a particularly suitable balance between flexibility, ecosystem support and the requirements of the AREA project.
+
+See the [POC report](poc-report.md) for more details.

@@ -137,3 +137,5 @@ The main reasons for this decision are:
 8. **Maintainability:** Sharing code and conventions between the web and mobile clients reduces long-term maintenance effort as new integrations and features are added.
 
 Although Flutter offers excellent rendering performance and Kotlin provides the most direct access to Android capabilities, neither can match the reuse and consistency that React Native brings to a project whose web frontend is already built with React.
+
+See the [POC report](poc-report.md) for more details.

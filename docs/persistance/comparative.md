@@ -216,3 +216,5 @@ The main reasons for this decision are:
 8. **Security:** PostgreSQL provides built-in security features such as role-based access control, privileges and encrypted connections through TLS. It also supports secure authentication and access restrictions, helping protect sensitive user and workflow data.
 
 Although sqlc and pgx offer more direct control over SQL queries, GORM is considered a suitable choice for the project because it simplifies development while providing the necessary database features.
+
+See the [POC report](poc-report.md) for more details.
