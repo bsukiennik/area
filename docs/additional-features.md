@@ -51,6 +51,8 @@ Create an adminsitrator tab to manage other users and services. This tab can onl
 ### SEC-AUTH - Authentication hardening
 Enhance the authentication protocol.
 
+As it is a SEC feature it needs to follow certain contraints that can be view [here](../subject/area-security_evidence.pdf).
+
 **2 difficulty points**
 
 ---
