@@ -1,6 +1,6 @@
-# ADDITIONAL FEATURES
+# FEATURES
 
-This document presents our selection of additional features to implement in the AREA
+This document presents our selection of features to implement in the AREA.
 
 > **M**: The number of members in your group. <br>
 > **S**: The total number of server services available to both clients. <br>
@@ -19,16 +19,48 @@ In our case we must deliver:
 - At least 10 actions and 10 reactions
 - At least 8 difficulty points
 
-## OAuth2 related service
+## Services
 
-To complete the number of OAuth2 authorization requiered we plan to implement services such as:
-- Gihub
-- Discord
-- Google
+### Gihub
 
-## Selected Features
+Github will use OAuth2
 
-#### All features chosen here are more described in the [subject](../subject/area-additional_features.pdf).
+Action: The creation of a new pull request
+
+Reaction: The approval of a pull request
+
+### Discord
+
+Discord will use OAuth2
+
+Action: reception of a message
+
+Reaction: send a message
+
+### Google
+
+Google will use OAth2
+
+Action: reception of a mail
+
+Reaction: new event in the google calendar
+
+### OpenWeatherMap
+
+Action: bad weather
+
+Reaction: export data
+
+<!-- TODO verify this -->
+### LibreTranslate
+
+Action: new word added
+
+Reaction: return a translation
+
+## Selected Additional Features
+
+All features chosen here are more described in the [subject](../subject/area-additional_features.pdf).
 
 ### SYS-RELEASE - Release automation
 Create a github release at each commit on main, everything automated.
