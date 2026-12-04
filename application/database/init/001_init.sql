@@ -9,12 +9,12 @@ CREATE TABLE if NOT EXISTS users (
 );
 
 CREATE OR REPLACE FUNCTION set_updated_at()
-RETURN TRIGGER AS $$
+RETURNS TRIGGER AS $$
 BEGIN
     NEW.updated_at = CURRENT_TIMESTAMP;
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql
+$$ LANGUAGE plpgsql;
 
 CREATE TRIGGER set_updated_at
 BEFORE UPDATE ON users
