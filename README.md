@@ -12,3 +12,16 @@ For the stack, we will use:
 
 > [!NOTE]
 > Main repository URL: https://github.com/bsukiennik/area
+
+## Start the project with docker
+
+```bash
+cp .env.example .env # only is needed
+docker compose up --build
+```
+
+- Frontend: http://localhost:5173
+- Backend: http://localhost:8080
+- PostgreSQL: localhost:5432
+
+To clear everything: `docker compose down -v`
