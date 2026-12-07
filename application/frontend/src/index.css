@@ -2,3 +2,17 @@ body {
   margin: 0;
   font-family: system-ui, sans-serif;
 }
+
+.auth {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 10vh;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 280px;
+}
