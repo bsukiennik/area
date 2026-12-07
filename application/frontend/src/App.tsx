@@ -1,5 +1,15 @@
+import { Route, Routes } from 'react-router'
+import Login from './pages/login.tsx'
+import Register from './pages/register.tsx'
+
 function App() {
-  return <h1>Hello World</h1>
+  return (
+    <Routes>
+      <Route path="/" element={<Login />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+    </Routes>
+  )
 }
 
 export default App
