@@ -11,24 +11,26 @@ import {
   View,
 } from 'react-native';
 
+import { shared } from '../styles/common';
+
 export default function Register() {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[shared.screen, styles.container]}>
       <KeyboardAvoidingView
-        style={styles.content}
+        style={shared.centered}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={styles.form}>
-          <Text style={styles.title}>Create account</Text>
+        <View style={shared.form}>
+          <Text style={shared.title}>Create account</Text>
 
-          <View style={styles.field}>
-            <Text style={styles.label}>Email</Text>
+          <View style={shared.field}>
+            <Text style={shared.label}>Email</Text>
             <TextInput
-              style={styles.input}
+              style={shared.input}
               value={email}
               onChangeText={setEmail}
               placeholder="you@example.com"
@@ -40,10 +42,10 @@ export default function Register() {
             />
           </View>
 
-          <View style={styles.field}>
-            <Text style={styles.label}>Password</Text>
+          <View style={shared.field}>
+            <Text style={shared.label}>Password</Text>
             <TextInput
-              style={styles.input}
+              style={shared.input}
               value={password}
               onChangeText={setPassword}
               placeholder="••••••••"
@@ -55,19 +57,19 @@ export default function Register() {
           </View>
 
           <TouchableOpacity
-            style={styles.primaryButton}
+            style={[shared.primaryButton, styles.primaryButton]}
             activeOpacity={0.8}
             onPress={() =>
               router.replace({ pathname: '/home', params: { registered: '1' } })
             }
           >
-            <Text style={styles.primaryButtonText}>Register</Text>
+            <Text style={shared.primaryButtonText}>Register</Text>
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
 
-      <Link href="/" style={styles.back}>
-        <Text style={styles.backText}>Back</Text>
+      <Link href="/" style={shared.back}>
+        <Text style={shared.backText}>Back</Text>
       </Link>
     </SafeAreaView>
   );
@@ -75,62 +77,10 @@ export default function Register() {
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
-    backgroundColor: '#ffffff',
     paddingHorizontal: 28,
     paddingBottom: 24,
   },
-  content: {
-    flex: 1,
-    justifyContent: 'center',
-  },
-  form: {
-    gap: 20,
-  },
-  title: {
-    fontSize: 32,
-    fontWeight: '700',
-    color: '#000000',
-  },
-  field: {
-    gap: 8,
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#000000',
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
-  },
-  input: {
-    backgroundColor: '#ffffff',
-    borderWidth: 1.5,
-    borderColor: '#000000',
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 16,
-    color: '#000000',
-  },
   primaryButton: {
-    backgroundColor: '#000000',
-    borderRadius: 12,
-    paddingVertical: 18,
-    alignItems: 'center',
     marginTop: 8,
-  },
-  primaryButtonText: {
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: '600',
-    letterSpacing: 0.5,
-  },
-  back: {
-    alignSelf: 'center',
-    paddingVertical: 16,
-  },
-  backText: {
-    fontSize: 16,
-    color: '#6b6b6b',
   },
 });
