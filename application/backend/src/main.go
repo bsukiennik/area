@@ -1,6 +1,7 @@
 package main
 
 import (
+	"main.go/auth"
 	"log"
 	"os"
 
@@ -26,13 +27,16 @@ func main() {
 		log.Println("No .env file found, using environment variables")
 	}
 
-	_, err := connectDB()
+	db, err := connectDB()
 
 	if err != nil {
 		log.Fatal("Unable to connect to database: ", err)
 	}
 
 	router := gin.Default()
+
+	router.POST("/register", auth.Register(db))
+	router.POST("/login", auth.Login(db))
 
 	port := os.Getenv("PORT")
 	addr := ":" + port
