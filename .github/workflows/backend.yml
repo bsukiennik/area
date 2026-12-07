@@ -1,0 +1,38 @@
+name: Backend
+
+on:
+  push:
+    paths:
+      - 'application/backend/**'
+      - '.github/workflows/backend.yml'
+  pull_request:
+    paths:
+      - 'application/backend/**'
+      - '.github/workflows/backend.yml'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: application/backend/src
+    env:
+      # The SQLite test driver (mattn/go-sqlite3) needs cgo; the Dockerfile
+      # disables it for the runtime image, but CI needs it enabled.
+      CGO_ENABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: application/backend/src/go.mod
+          cache-dependency-path: application/backend/src/go.sum
+
+      - name: Build
+        run: go build ./...
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test -v ./...
