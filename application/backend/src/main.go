@@ -6,6 +6,8 @@ import (
 	"os"
 
 	"main.go/auth"
+	"main.go/services"
+	"main.go/guard"
 
 	"github.com/gin-gonic/gin"
 	_ "github.com/golang-jwt/jwt/v5"
@@ -15,6 +17,8 @@ import (
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
 	"gorm.io/driver/postgres"
+	"github.com/gin-contrib/sessions"
+	"github.com/gin-contrib/sessions/cookie"
 	"gorm.io/gorm"
 )
 
@@ -37,6 +41,7 @@ func main() {
 	}
 
 	router := gin.Default()
+	router.Use(sessions.Sessions("area_session", cookie.NewStore([]byte(os.Getenv("SESSION_SECRET")))))
 
 	router.POST("/register", auth.Register(db))
 	router.POST("/login", auth.Login(db))
@@ -47,6 +52,8 @@ func main() {
 		}
 		ginSwagger.WrapHandler(swaggerFiles.Handler)(c)
 	})
+	router.GET("/oauth/github", guard.JwtGuard(), services.ConnectOAuthGithub(db))
+	router.GET("/oauth/github/callback", services.GithubOAuthCallback(db))
 
 	port := os.Getenv("PORT")
 	addr := ":" + port
