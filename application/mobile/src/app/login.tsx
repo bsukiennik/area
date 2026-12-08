@@ -1,6 +1,7 @@
 import { Link, useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   SafeAreaView,
@@ -11,12 +12,38 @@ import {
   View,
 } from 'react-native';
 
+import { ApiError, login } from '../lib/api';
+import { setSession } from '../lib/auth';
 import { shared } from '../styles/common';
 
 export default function Login() {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleLogin() {
+    if (submitting) {
+      return;
+    }
+    if (!email.trim() || !password) {
+      setError('Enter your email and password.');
+      return;
+    }
+
+    setSubmitting(true);
+    setError(null);
+    try {
+      const response = await login({ email: email.trim(), password });
+      setSession(response);
+      router.replace('/home');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Login failed. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <SafeAreaView style={[shared.screen, styles.container]}>
@@ -33,7 +60,7 @@ export default function Login() {
               style={shared.input}
               value={email}
               onChangeText={setEmail}
-              placeholder="you@example.com"
+              placeholder="yo@gurt.com"
               placeholderTextColor="#9b9b9b"
               keyboardType="email-address"
               autoCapitalize="none"
@@ -56,12 +83,23 @@ export default function Login() {
             />
           </View>
 
+          {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
           <TouchableOpacity
-            style={[shared.primaryButton, styles.primaryButton]}
+            style={[
+              shared.primaryButton,
+              styles.primaryButton,
+              submitting && styles.primaryButtonDisabled,
+            ]}
             activeOpacity={0.8}
-            onPress={() => router.replace('/home')}
+            disabled={submitting}
+            onPress={handleLogin}
           >
-            <Text style={shared.primaryButtonText}>Login</Text>
+            {submitting ? (
+              <ActivityIndicator color="#ffffff" />
+            ) : (
+              <Text style={shared.primaryButtonText}>Login</Text>
+            )}
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
@@ -80,5 +118,14 @@ const styles = StyleSheet.create({
   },
   primaryButton: {
     marginTop: 8,
+  },
+  primaryButtonDisabled: {
+    opacity: 0.6,
+  },
+  errorText: {
+    color: '#d00000',
+    fontSize: 14,
+    textAlign: 'center',
+    marginBottom: -20,
   },
 });

@@ -1,21 +1,30 @@
-import { Link, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Modal, SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
+import { clearSession, getSession } from '../lib/auth';
 import { shared } from '../styles/common';
 
 export default function Home() {
+  const router = useRouter();
   const { registered } = useLocalSearchParams<{ registered?: string }>();
   const [popupVisible, setPopupVisible] = useState(registered === '1');
+  const [session] = useState(getSession);
+
+  function handleLogout() {
+    clearSession();
+    router.replace('/');
+  }
 
   return (
     <SafeAreaView style={[shared.screen, styles.container]}>
       <View style={shared.centered}>
         <Text style={shared.brand}>AREA</Text>
+        {session ? <Text style={styles.email}>{session.user.email}</Text> : null}
       </View>
-      <Link href="/" style={shared.back}>
+      <TouchableOpacity style={shared.back} activeOpacity={0.8} onPress={handleLogout}>
         <Text style={shared.backText}>Log out</Text>
-      </Link>
+      </TouchableOpacity>
 
       <Modal
         visible={popupVisible}
@@ -47,6 +56,11 @@ const styles = StyleSheet.create({
   container: {
     padding: 28,
     justifyContent: 'space-between',
+  },
+  email: {
+    marginTop: 12,
+    fontSize: 14,
+    color: '#6b6b6b',
   },
   popupButton: {
     backgroundColor: '#000000',
