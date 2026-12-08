@@ -16,3 +16,59 @@ body {
   gap: 12px;
   width: 280px;
 }
+
+.editor-bar {
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  border-bottom: 1px solid #ddd;
+}
+
+.editor-buttons {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.node {
+  position: absolute;
+  background: none;
+  padding: 6px 44px;
+  border-radius: 2px;
+}
+
+.canvas-toolbar {
+  display: flex;
+  gap: 8px;
+  padding: 12px;
+}
+
+.canvas-toolbar input {
+  margin-right: auto;
+  border: none;
+  background: none;
+}
+
+.editor-buttons button,
+.canvas-toolbar button {
+  background: none;
+  padding: 3px 22px;
+  border-radius: 2px;
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.canvas-grille {
+  position: relative;
+  flex: 1;
+  margin: 130px 480px 54px 24px;
+  border: 1px solid #E5E7EB;
+  border-radius: 6px;
+  background-color: #FBFBFC;
+  background-image: radial-gradient(#D5D9E0 1px, transparent 1px);
+  background-size: 20px 20px;
+}

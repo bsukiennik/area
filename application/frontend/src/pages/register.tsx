@@ -1,5 +1,4 @@
 import { Link } from 'react-router'
-import Editor from './editor'
 
 function Register() {
   return (
@@ -17,11 +16,5 @@ function Register() {
     </div>
   )
 }
-
-[ ] Ajouter un vrai système de vérification de mot de passe et username 
-[ ] à l'inscription, on envoie sur la route backend.
-[ ] Faire la page Editor
-[ ] Faire la page Workflows. 
-
 
 export default Register
