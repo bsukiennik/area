@@ -2,14 +2,18 @@ package main
 
 import (
 	"log"
+	"net/http"
 	"os"
+
+	"main.go/auth"
 
 	"github.com/gin-gonic/gin"
 	_ "github.com/golang-jwt/jwt/v5"
 	"github.com/joho/godotenv"
 	_ "github.com/joho/godotenv"
 	_ "github.com/swaggo/files"
-	_ "github.com/swaggo/gin-swagger"
+	swaggerFiles "github.com/swaggo/files"
+	ginSwagger "github.com/swaggo/gin-swagger"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
@@ -26,13 +30,23 @@ func main() {
 		log.Println("No .env file found, using environment variables")
 	}
 
-	_, err := connectDB()
+	db, err := connectDB()
 
 	if err != nil {
 		log.Fatal("Unable to connect to database: ", err)
 	}
 
 	router := gin.Default()
+
+	router.POST("/register", auth.Register(db))
+	router.POST("/login", auth.Login(db))
+	router.GET("/swagger/*any", func(c *gin.Context) {
+		if c.Param("any") == "/" {
+			c.Redirect(http.StatusFound, "/swagger/index.html")
+			return
+		}
+		ginSwagger.WrapHandler(swaggerFiles.Handler)(c)
+	})
 
 	port := os.Getenv("PORT")
 	addr := ":" + port
