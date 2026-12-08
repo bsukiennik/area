@@ -1,3 +1,4 @@
+-- users table
 CREATE TABLE if NOT EXISTS users (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     email VARCHAR(255) NOT NULL UNIQUE,
@@ -8,19 +9,7 @@ CREATE TABLE if NOT EXISTS users (
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE OR REPLACE FUNCTION set_updated_at()
-RETURNS TRIGGER AS $$
-BEGIN
-    NEW.updated_at = CURRENT_TIMESTAMP;
-    RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
-
-CREATE TRIGGER set_updated_at
-BEFORE UPDATE ON users
-FOR EACH ROW
-EXECUTE FUNCTION set_updated_at();
-
+-- services tables
 CREATE TABLE if NOT EXISTS services (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name VARCHAR(255) NOT NULL UNIQUE,
@@ -49,6 +38,114 @@ CREATE TABLE if NOT EXISTS service_connections (
         REFERENCES services(id)
         ON DELETE CASCADE
 );
+
+-- actions table
+CREATE TABLE if NOT EXISTS actions (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    name VARCHAR(20) NOT NULL,
+    description VARCHAR(255)
+);
+
+-- conditions table
+CREATE TABLE if NOT EXISTS conditions (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    name VARCHAR(20) NOT NULL,
+    description VARCHAR(255)
+);
+
+-- reactions table
+CREATE TABLE if NOT EXISTS reactions (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    name VARCHAR(20) NOT NULL,
+    description VARCHAR(255)
+);
+
+-- workflows table
+CREATE TABLE if NOT EXISTS workflows (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    owner_id BIGINT NOT NULL,
+    name VARCHAR(20) NOT NULL,
+    description VARCHAR(255),
+    action_id BIGINT NOT NULL,
+    condition_id BIGINT NULL,
+    reaction_true_id BIGINT NULL,
+    reaction_false_id BIGINT NULL,
+
+    CONSTRAINT owner_id_fk
+        FOREIGN KEY (owner_id)
+        REFERENCES users(id)
+        ON DELETE CASCADE
+
+    CONSTRAINT action_id_fk
+        FOREIGN KEY (action_id)
+        REFERENCES actions(id)
+        ON DELETE CASCADE
+    
+    CONSTRAINT condition_id_fk
+        FOREIGN KEY (condition_id)
+        REFERENCES conditions(id)
+        ON DELETE CASCADE
+
+    CONSTRAINT reaction_true_id_fk
+        FOREIGN KEY (reaction_true_id)
+        REFERENCES reactions(id)
+        ON DELETE CASCADE
+    
+    CONSTRAINT reaction_false_id_fk
+        FOREIGN KEY (reaction_false_id)
+        REFERENCES reactions(id)
+        ON DELETE CASCADE
+
+    CHECK (
+        (condition_id IS NULL AND reaction_true_id IS NOT NULL AND reaction_false_id IS NULL)
+        OR
+        (condition_id IS NOT NULL AND (
+            reaction_true_id IS NOT NULL OR reaction_false_id IS NOT NULL
+        ))
+    )
+);
+
+-- updates functions
+CREATE OR REPLACE FUNCTION set_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.updated_at = CURRENT_TIMESTAMP;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+-- triggers
+CREATE TRIGGER set_updated_at_users
+BEFORE UPDATE ON users
+FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER set_updated_at_service_connections
+BEFORE UPDATE ON service_connections
+FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER set_updated_at_actions
+BEFORE UPDATE ON actions
+FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER set_updated_at_conditions
+BEFORE UPDATE ON conditions
+FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER set_updated_at_reactions
+BEFORE UPDATE ON reactions
+FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER set_updated_at_workflows
+BEFORE UPDATE ON workflows
+FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 -- CREATE TABLE if NOT EXISTS refresh_tokens (
 --     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
