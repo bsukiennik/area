@@ -15,6 +15,7 @@ import {
 import { ApiError, register } from '../lib/api';
 import { setSession } from '../lib/auth';
 import { shared } from '../styles/common';
+import { colors } from '../styles/colors';
 
 export default function Register() {
   const router = useRouter();
@@ -54,7 +55,7 @@ export default function Register() {
   }
 
   return (
-    <SafeAreaView style={[shared.screen, styles.container]}>
+    <SafeAreaView style={[shared.screen, shared.formScreen]}>
       <KeyboardAvoidingView
         style={shared.centered}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -69,7 +70,7 @@ export default function Register() {
               value={email}
               onChangeText={setEmail}
               placeholder="yo@gurt.com"
-              placeholderTextColor="#9b9b9b"
+              placeholderTextColor={colors.gray}
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
@@ -84,7 +85,7 @@ export default function Register() {
               value={password}
               onChangeText={setPassword}
               placeholder="••••••••"
-              placeholderTextColor="#9b9b9b"
+              placeholderTextColor={colors.gray}
               secureTextEntry
               autoCapitalize="none"
               autoComplete="new-password"
@@ -103,9 +104,9 @@ export default function Register() {
           </View>
 
           {error ? (
-            <Text style={styles.errorText}>{error}</Text>
+            <Text style={shared.errorText}>{error}</Text>
           ) : !isValid ? (
-            <Text style={styles.infoText}>
+            <Text style={shared.errorText}>
               Your password does not meet all the requirements above.
             </Text>
           ) : null}
@@ -113,7 +114,7 @@ export default function Register() {
           <TouchableOpacity
             style={[
               shared.primaryButton,
-              styles.primaryButton,
+              shared.primaryButtonSpacing,
               (!isValid || submitting) && styles.primaryButtonDisabled,
             ]}
             activeOpacity={0.8}
@@ -121,7 +122,7 @@ export default function Register() {
             onPress={handleRegister}
           >
             {submitting ? (
-              <ActivityIndicator color="#ffffff" />
+              <ActivityIndicator color={colors.white} />
             ) : (
               <Text style={shared.primaryButtonText}>Register</Text>
             )}
@@ -137,13 +138,6 @@ export default function Register() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    paddingHorizontal: 28,
-    paddingBottom: 24,
-  },
-  primaryButton: {
-    marginTop: 8,
-  },
   primaryButtonDisabled: {
     opacity: 0.3,
   },
@@ -160,30 +154,18 @@ const styles = StyleSheet.create({
     height: 10,
     borderRadius: 5,
     borderWidth: 1.5,
-    borderColor: '#9b9b9b',
+    borderColor: colors.gray,
   },
   dotMet: {
-    backgroundColor: '#000000',
-    borderColor: '#000000',
+    backgroundColor: colors.black,
+    borderColor: colors.black,
   },
   ruleText: {
     fontSize: 14,
-    color: '#9b9b9b',
+    color: colors.gray,
   },
   ruleTextMet: {
-    color: '#000000',
+    color: colors.black,
     fontWeight: '600',
-  },
-  infoText: {
-    fontSize: 13,
-    color: '#d00000',
-    textAlign: 'center',
-    marginBottom: -20,
-  },
-  errorText: {
-    fontSize: 13,
-    color: '#d00000',
-    textAlign: 'center',
-    marginBottom: -20,
   },
 });

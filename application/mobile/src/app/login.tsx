@@ -15,6 +15,7 @@ import {
 import { ApiError, login } from '../lib/api';
 import { setSession } from '../lib/auth';
 import { shared } from '../styles/common';
+import { colors } from '../styles/colors';
 
 export default function Login() {
   const router = useRouter();
@@ -46,7 +47,7 @@ export default function Login() {
   }
 
   return (
-    <SafeAreaView style={[shared.screen, styles.container]}>
+    <SafeAreaView style={[shared.screen, shared.formScreen]}>
       <KeyboardAvoidingView
         style={shared.centered}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -61,7 +62,7 @@ export default function Login() {
               value={email}
               onChangeText={setEmail}
               placeholder="yo@gurt.com"
-              placeholderTextColor="#9b9b9b"
+              placeholderTextColor={colors.gray}
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
@@ -76,19 +77,19 @@ export default function Login() {
               value={password}
               onChangeText={setPassword}
               placeholder="••••••••"
-              placeholderTextColor="#9b9b9b"
+              placeholderTextColor={colors.gray}
               secureTextEntry
               autoCapitalize="none"
               autoComplete="password"
             />
           </View>
 
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
+          {error ? <Text style={shared.errorText}>{error}</Text> : null}
 
           <TouchableOpacity
             style={[
               shared.primaryButton,
-              styles.primaryButton,
+              shared.primaryButtonSpacing,
               submitting && styles.primaryButtonDisabled,
             ]}
             activeOpacity={0.8}
@@ -96,7 +97,7 @@ export default function Login() {
             onPress={handleLogin}
           >
             {submitting ? (
-              <ActivityIndicator color="#ffffff" />
+              <ActivityIndicator color={colors.white} />
             ) : (
               <Text style={shared.primaryButtonText}>Login</Text>
             )}
@@ -112,20 +113,7 @@ export default function Login() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    paddingHorizontal: 28,
-    paddingBottom: 24,
-  },
-  primaryButton: {
-    marginTop: 8,
-  },
   primaryButtonDisabled: {
     opacity: 0.6,
-  },
-  errorText: {
-    color: '#d00000',
-    fontSize: 14,
-    textAlign: 'center',
-    marginBottom: -20,
   },
 });

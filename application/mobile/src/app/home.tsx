@@ -4,6 +4,7 @@ import { Modal, SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'r
 
 import { clearSession, getSession } from '../lib/auth';
 import { shared } from '../styles/common';
+import { colors } from '../styles/colors';
 
 export default function Home() {
   const router = useRouter();
@@ -60,10 +61,10 @@ const styles = StyleSheet.create({
   email: {
     marginTop: 12,
     fontSize: 14,
-    color: '#6b6b6b',
+    color: colors.muted,
   },
   popupButton: {
-    backgroundColor: '#000000',
+    backgroundColor: colors.black,
     borderRadius: 12,
     paddingVertical: 16,
     alignItems: 'center',
