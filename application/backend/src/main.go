@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"main.go/auth"
+	"main.go/migrations"
 	"main.go/services"
 	"main.go/guard"
 
@@ -30,7 +31,7 @@ func connectDB() (*gorm.DB, error) {
 }
 
 func main() {
-	if err := godotenv.Load("../../.env"); err != nil {
+	if err := godotenv.Load(".env"); err != nil {
 		log.Println("No .env file found, using environment variables")
 	}
 
@@ -40,8 +41,22 @@ func main() {
 		log.Fatal("Unable to connect to database: ", err)
 	}
 
+	if err := migrations.Migrate(db); err != nil {
+		log.Fatal("Unable to migrate database: ", err)
+	}
+
 	router := gin.Default()
-	router.Use(sessions.Sessions("area_session", cookie.NewStore([]byte(os.Getenv("SESSION_SECRET")))))
+	store := cookie.NewStore([]byte(os.Getenv("SESSION_SECRET")))
+
+	store.Options(sessions.Options{
+		Path:     "/",
+		MaxAge:   3600,
+		HttpOnly: true,
+		Secure:   false, // HTTP localhost
+		SameSite: http.SameSiteLaxMode,
+	})
+
+	router.Use(sessions.Sessions("area_session", store))
 
 	router.POST("/register", auth.Register(db))
 	router.POST("/login", auth.Login(db))
