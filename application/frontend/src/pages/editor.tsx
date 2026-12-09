@@ -129,6 +129,7 @@ function Editor() {
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
             isValidConnection={isValidConnection}
+            deleteKeyCode={['Backspace', 'Delete']}
             fitView={nodes.length > 0}
             fitViewOptions={{ maxZoom: 1 }}
           >

@@ -92,6 +92,16 @@ body {
   background: #fff;
   border: 1px solid #8F8F9D;
   border-radius: 2px;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+}
+
+.workflow-node:hover,
+.react-flow__node.selected .workflow-node,
+.workflow-node:active {
+  border-color: #4B5563;
+  background: #F9FAFB;
+  box-shadow: 0 0 0 3px rgba(75, 85, 99, 0.15);
 }
 
 .workflow-node .react-flow__handle {
