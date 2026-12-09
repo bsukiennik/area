@@ -101,11 +101,6 @@ body {
   border: 1px solid #fff;
 }
 
-.save-status {
-  font-size: 13px;
-  color: #6B7280;
-}
-
 .services {
   display: flex;
   flex-direction: column;

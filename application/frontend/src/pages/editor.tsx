@@ -21,18 +21,6 @@ import Header from '../components/header.tsx'
 
 type NodeType = 'entry' | 'condition' | 'final'
 type WorkflowNode = Node<{ label: string }, NodeType>
-type SavedWorkflow = { name: string; nodes: WorkflowNode[]; edges: Edge[] }
-
-const STORAGE_KEY = 'area-workflow'
-
-function loadWorkflow(): SavedWorkflow | null {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY)
-    return saved ? (JSON.parse(saved) as SavedWorkflow) : null
-  } catch {
-    return null
-  }
-}
 
 function EntryNode({ data }: NodeProps<WorkflowNode>) {
   return (
@@ -70,25 +58,20 @@ const nodeTypes = {
 }
 
 function Editor() {
-  const [initialWorkflow] = useState(loadWorkflow)
-  const [name, setName] = useState(initialWorkflow?.name ?? '')
-  const [nodes, setNodes] = useState<WorkflowNode[]>(initialWorkflow?.nodes ?? [])
-  const [edges, setEdges] = useState<Edge[]>(initialWorkflow?.edges ?? [])
-  const [saved, setSaved] = useState(initialWorkflow !== null)
+  const [name, setName] = useState('')
+  const [nodes, setNodes] = useState<WorkflowNode[]>([])
+  const [edges, setEdges] = useState<Edge[]>([])
 
   const onNodesChange: OnNodesChange<WorkflowNode> = useCallback((changes) => {
     setNodes((current) => changes.applyTo(current))
-    setSaved(false)
   }, [])
 
   const onEdgesChange: OnEdgesChange = useCallback((changes) => {
     setEdges((current) => changes.applyTo(current))
-    setSaved(false)
   }, [])
 
   const onConnect: OnConnect = useCallback((connection) => {
     setEdges((current) => addEdge(connection, current))
-    setSaved(false)
   }, [])
 
   // Each handle may be used by at most one edge, as in the React POC.
@@ -112,18 +95,11 @@ function Editor() {
         data: { label: type.charAt(0).toUpperCase() + type.slice(1) },
       },
     ])
-    setSaved(false)
   }
 
   function clearWorkflow() {
     setNodes([])
     setEdges([])
-    setSaved(false)
-  }
-
-  function saveWorkflow() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ name, nodes, edges }))
-    setSaved(true)
   }
 
   return (
@@ -136,17 +112,12 @@ function Editor() {
             type="text"
             placeholder="Workflow name"
             value={name}
-            onChange={(event) => {
-              setName(event.target.value)
-              setSaved(false)
-            }}
+            onChange={(event) => setName(event.target.value)}
           />
           <button type="button" onClick={() => addNode('entry')}>Add entry</button>
           <button type="button" onClick={() => addNode('condition')}>Add condition</button>
           <button type="button" onClick={() => addNode('final')}>Add final</button>
-          {saved && <span className="save-status">Saved</span>}
           <button type="button" onClick={clearWorkflow}>Clear</button>
-          <button type="button" onClick={saveWorkflow}>Save</button>
         </div>
         <div className="canvas">
           <ReactFlow
