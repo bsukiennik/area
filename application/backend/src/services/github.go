@@ -39,6 +39,7 @@ type ServiceConnection struct {
     AccessToken string `gorm:"column:access_token"`
     TokenExpiresAt *time.Time `gorm:"column:token_expires_at"`
     RefreshToken string `gorm:"column:refresh_token"`
+    RefreshTokenExpiresAt *time.Time `gorm:"column:token_expires_at"`
     CreatedAt time.Time `gorm:"column:created_at"`
     UpdatedAt time.Time `gorm:"column:updated_at"`
 }
@@ -107,6 +108,12 @@ func CreateConnection(c *gin.Context, token *oauth2.Token, db *gorm.DB, user git
 		return nil
 	}
 
+	var refreshTokenExpiresAt *time.Time
+	if token.RefreshToken != "" {
+		expiry := time.Now().Add(183 * 24 * time.Hour)
+		refreshTokenExpiresAt = &expiry
+	}
+
 	connection := &ServiceConnection{
 		UserID: uint(userIDUint),
 		ServiceID: githubService.ID,
@@ -115,6 +122,7 @@ func CreateConnection(c *gin.Context, token *oauth2.Token, db *gorm.DB, user git
 		AccessToken: token.AccessToken,
 		RefreshToken: token.RefreshToken,
 		TokenExpiresAt: &token.Expiry,
+		RefreshTokenExpiresAt: refreshTokenExpiresAt,
 	}
 	return connection
 }

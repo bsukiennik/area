@@ -36,6 +36,7 @@ CREATE TABLE if NOT EXISTS service_connections (
     access_token TEXT NOT NULL,
     token_expires_at TIMESTAMP WITH TIME ZONE,
     refresh_token TEXT NOT NULL,
+    refresh_token_expires_at TIMESTAMP WITH TIME ZONE,
 
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
