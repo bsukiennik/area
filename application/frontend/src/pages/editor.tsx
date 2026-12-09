@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ReactFlow,
   Background,
@@ -18,11 +18,19 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/style.css'
 import Header from '../components/header.tsx'
+import { workflowCatalog, type NodeKind } from '../workflowCatalog.ts'
 
-type NodeType = 'entry' | 'condition' | 'final'
-type WorkflowNode = Node<{ label: string }, NodeType>
+type WorkflowNode = Node<{ label: string }, NodeKind>
 
-function EntryNode({ data }: NodeProps<WorkflowNode>) {
+const nodeKinds: NodeKind[] = ['action', 'condition', 'reaction']
+
+const buttonLabels: Record<NodeKind, string> = {
+  action: 'Actions',
+  condition: 'Condition',
+  reaction: 'Reactions',
+}
+
+function ActionNode({ data }: NodeProps<WorkflowNode>) {
   return (
     <div className="workflow-node">
       {data.label}
@@ -42,7 +50,7 @@ function ConditionNode({ data }: NodeProps<WorkflowNode>) {
   )
 }
 
-function FinalNode({ data }: NodeProps<WorkflowNode>) {
+function ReactionNode({ data }: NodeProps<WorkflowNode>) {
   return (
     <div className="workflow-node">
       <Handle type="target" position={Position.Left} id="in" />
@@ -52,15 +60,76 @@ function FinalNode({ data }: NodeProps<WorkflowNode>) {
 }
 
 const nodeTypes = {
-  entry: EntryNode,
+  action: ActionNode,
   condition: ConditionNode,
-  final: FinalNode,
+  reaction: ReactionNode,
+}
+
+type AddNodeMenuProps = {
+  kind: NodeKind
+  open: boolean
+  onToggle: () => void
+  onSelect: (label: string) => void
+}
+
+function AddNodeMenu({ kind, open, onToggle, onSelect }: AddNodeMenuProps) {
+  return (
+    <div className="node-menu-wrapper">
+      <button type="button" aria-expanded={open} onClick={onToggle}>
+        {buttonLabels[kind]}
+      </button>
+      {open && (
+        <div className="node-menu">
+          {workflowCatalog[kind].map((category) => (
+            <div className="node-menu-category" key={category.name}>
+              <div className="node-menu-category-title">{category.name}</div>
+              {category.services.map((service) => (
+                <div className="node-menu-service" key={service.name}>
+                  <div className="node-menu-service-title">{service.name}</div>
+                  {service.items.map((item) => (
+                    <button
+                      type="button"
+                      className="node-menu-item"
+                      key={item}
+                      onClick={() => onSelect(`${service.name} · ${item}`)}
+                    >
+                      {item}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
 }
 
 function Editor() {
   const [name, setName] = useState('')
   const [nodes, setNodes] = useState<WorkflowNode[]>([])
   const [edges, setEdges] = useState<Edge[]>([])
+  const [openMenu, setOpenMenu] = useState<NodeKind | null>(null)
+  const toolbarRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!openMenu) return
+
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (!toolbarRef.current?.contains(event.target as globalThis.Node)) setOpenMenu(null)
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpenMenu(null)
+    }
+
+    document.addEventListener('pointerdown', closeOnOutsideClick)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsideClick)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [openMenu])
 
   const onNodesChange: OnNodesChange<WorkflowNode> = useCallback((changes) => {
     setNodes((current) => changes.applyTo(current))
@@ -85,16 +154,17 @@ function Editor() {
     [edges],
   )
 
-  function addNode(type: NodeType) {
+  function addNode(kind: NodeKind, label: string) {
     setNodes((current) => [
       ...current,
       {
         id: crypto.randomUUID(),
         position: { x: 0, y: 0 },
-        type,
-        data: { label: type.charAt(0).toUpperCase() + type.slice(1) },
+        type: kind,
+        data: { label },
       },
     ])
+    setOpenMenu(null)
   }
 
   function clearWorkflow() {
@@ -107,16 +177,22 @@ function Editor() {
       <Header />
       <h1 className="editor-title">Workflow editor</h1>
       <div className="canvas-grille">
-        <div className="canvas-toolbar">
+        <div className="canvas-toolbar" ref={toolbarRef}>
           <input
             type="text"
             placeholder="Workflow name"
             value={name}
             onChange={(event) => setName(event.target.value)}
           />
-          <button type="button" onClick={() => addNode('entry')}>Add entry</button>
-          <button type="button" onClick={() => addNode('condition')}>Add condition</button>
-          <button type="button" onClick={() => addNode('final')}>Add final</button>
+          {nodeKinds.map((kind) => (
+            <AddNodeMenu
+              key={kind}
+              kind={kind}
+              open={openMenu === kind}
+              onToggle={() => setOpenMenu((current) => (current === kind ? null : kind))}
+              onSelect={(label) => addNode(kind, label)}
+            />
+          ))}
           <button type="button" onClick={clearWorkflow}>Clear</button>
         </div>
         <div className="canvas">
