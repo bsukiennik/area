@@ -111,6 +111,17 @@ body {
   border: 1px solid #fff;
 }
 
+.react-flow__edge .react-flow__edge-path {
+  transition: stroke 0.15s, stroke-width 0.15s, filter 0.15s;
+}
+
+.react-flow__edge:hover .react-flow__edge-path,
+.react-flow__edge.selected .react-flow__edge-path {
+  stroke: #4B5563;
+  stroke-width: 2;
+  filter: drop-shadow(0 0 2px rgba(75, 85, 99, 0.3));
+}
+
 .services {
   display: flex;
   flex-direction: column;
