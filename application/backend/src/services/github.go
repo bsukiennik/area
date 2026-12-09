@@ -38,6 +38,7 @@ type ServiceConnection struct {
 	AccountName string `gorm:"column:account_name"`
     AccessToken string `gorm:"column:access_token"`
     TokenExpiresAt *time.Time `gorm:"column:token_expires_at"`
+    RefreshToken string `gorm:"column:refresh_token"`
     CreatedAt time.Time `gorm:"column:created_at"`
     UpdatedAt time.Time `gorm:"column:updated_at"`
 }
@@ -71,7 +72,7 @@ func ConnectOAuthGithub(_ *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		config, state, err := GetGithubOAuthURL()
 		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "0" + err.Error()})
 			return
 		}
 
@@ -84,7 +85,7 @@ func ConnectOAuthGithub(_ *gorm.DB) gin.HandlerFunc {
 
 		serr := session.Save()
 		if serr != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": serr.Error()})
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "1" + serr.Error()})
 			return
 		}
 
@@ -96,16 +97,23 @@ func CreateConnection(c *gin.Context, token *oauth2.Token, db *gorm.DB, user git
 	var githubService Service
 
 	if err := db.Where("name = ?", "GitHub").First(&githubService).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "2" + err.Error()})
+		return nil
+	}
+
+	userIDUint, err := strconv.ParseUint(userID.(string), 10, 64)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid user ID"})
 		return nil
 	}
 
 	connection := &ServiceConnection{
-		UserID: userID.(uint),
+		UserID: uint(userIDUint),
 		ServiceID: githubService.ID,
 		ExternalAccountID: strconv.Itoa(user.ID),
 		AccountName: user.Login,
 		AccessToken: token.AccessToken,
+		RefreshToken: token.RefreshToken,
 		TokenExpiresAt: &token.Expiry,
 	}
 	return connection
@@ -124,13 +132,13 @@ func GithubOAuthCallback(db *gorm.DB) gin.HandlerFunc {
 		session.Delete("state")
 		session.Delete("user_id")
 		if err := session.Save(); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "3" + err.Error()})
 			return
 		}
 
 		config, _, err := GetGithubOAuthURL()
 		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "4" + err.Error()})
 			return
 		}
 
@@ -138,7 +146,7 @@ func GithubOAuthCallback(db *gorm.DB) gin.HandlerFunc {
 		token, err := config.Exchange(c, code)
 
 		if err != nil {
-			c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "5" + err.Error()})
 			return
 		}
 
@@ -146,7 +154,7 @@ func GithubOAuthCallback(db *gorm.DB) gin.HandlerFunc {
 		userInfos, err := client.Get("https://api.github.com/user")
 
 		if err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "6" + err.Error()})
 			return
 		}
 		if userInfos.StatusCode != http.StatusOK {
@@ -157,7 +165,7 @@ func GithubOAuthCallback(db *gorm.DB) gin.HandlerFunc {
 
 		info, err := io.ReadAll(userInfos.Body)
 		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "7" + err.Error()})
 			return
 		}
 
@@ -165,7 +173,7 @@ func GithubOAuthCallback(db *gorm.DB) gin.HandlerFunc {
 		// log.Println(info)
 		err = json.Unmarshal(info, &user)
 		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "8" + err.Error()})
 			return
 		}
 
@@ -175,19 +183,19 @@ func GithubOAuthCallback(db *gorm.DB) gin.HandlerFunc {
 			return
 		}
 		if err := db.Create(connection).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "9" + err.Error()})
 			return
 		}
 
 		redirectURL, err := url.Parse("/islogin")
 		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "10" + err.Error()})
 			return
 		}
 
 		query, err := url.ParseQuery(redirectURL.RawQuery)
 		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "11" + err.Error()})
 			return
 		}
 
