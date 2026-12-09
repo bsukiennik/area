@@ -1,7 +1,16 @@
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
+import { clearToken, getToken } from '../auth.ts'
 
 function Header()
 {
+  const navigate = useNavigate()
+  const loggedIn = getToken() !== null
+
+  function logout() {
+    clearToken()
+    navigate('/login')
+  }
+
   return (
     <header className="editor-bar">
       <h3>AREA</h3>
@@ -9,7 +18,11 @@ function Header()
         <Link to="/workflows">Workflows</Link>
         <Link to="/services">Services</Link>
         <button>Langage</button>
-        <Link to="/login">Logout</Link>
+        {loggedIn ? (
+          <button onClick={logout}>Logout</button>
+        ) : (
+          <Link to="/login">Login</Link>
+        )}
       </nav>
     </header>
   )

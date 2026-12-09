@@ -41,6 +41,29 @@ func connectDB() (*gorm.DB, error) {
 // @securityDefinitions.apikey	BearerAuth
 // @in						header
 // @name					Authorization
+func corsMiddleware() gin.HandlerFunc {
+	allowedOrigin := os.Getenv("FRONTEND_ORIGIN")
+
+	return func(c *gin.Context) {
+		origin := c.GetHeader("Origin")
+		if origin != "" {
+			if allowedOrigin != "" && origin != allowedOrigin {
+				c.AbortWithStatus(http.StatusForbidden)
+				return
+			}
+			c.Header("Access-Control-Allow-Origin", origin)
+			c.Header("Vary", "Origin")
+			c.Header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+			c.Header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+		}
+		if c.Request.Method == http.MethodOptions {
+			c.AbortWithStatus(http.StatusNoContent)
+			return
+		}
+		c.Next()
+	}
+}
+
 func main() {
 	if err := godotenv.Load(".env"); err != nil {
 		log.Println("No .env file found, using environment variables")
@@ -68,6 +91,7 @@ func main() {
 	})
 
 	router.Use(sessions.Sessions("area_session", store))
+	router.Use(corsMiddleware())
 
 	router.POST("/register", auth.Register(db))
 	router.POST("/login", auth.Login(db))
