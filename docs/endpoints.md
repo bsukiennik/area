@@ -46,6 +46,12 @@ Users will connect to external services. The following routes will be implemente
 - `/services/connections/:id` -> DELETE disconnect from a service
 - `/services/:id/actions` -> GET available services Actions
 
+## Node catalog
+
+The workflow editor builds its node menus from the database:
+
+- `/node-catalog` -> GET actions, conditions and reactions with their service
+
 ## Webhooks
 
 Webhooks are necessary in this project. The following route will be implemented:

@@ -7,6 +7,7 @@ import (
 
 	"main.go/auth"
 	"main.go/guard"
+	"main.go/nodecatalog"
 	"main.go/seed"
 	"main.go/services"
 	"main.go/services/providers"
@@ -103,6 +104,7 @@ func main() {
 		ginSwagger.WrapHandler(swaggerFiles.Handler)(c)
 	})
 	router.GET("/services", guard.JwtGuard(), services.GetServices(db))
+	router.GET("/node-catalog", guard.JwtGuard(), nodecatalog.GetNodeCatalog(db))
 	router.GET("/providers/oauth/github", guard.JwtGuard(), providers.ConnectOAuthGithub(db))
 	router.GET("/providers/oauth/github/callback", providers.GithubOAuthCallback(db))
 	router.GET("/users/me", guard.JwtGuard(), users.GetMe(db))
