@@ -7,7 +7,7 @@ import (
 
 	"main.go/auth"
 	"main.go/guard"
-	"main.go/migrations"
+	"main.go/seed"
 	"main.go/services"
 	"main.go/services/providers"
 	"main.go/users"
@@ -75,8 +75,8 @@ func main() {
 		log.Fatal("Unable to connect to database: ", err)
 	}
 
-	if err := migrations.Migrate(db); err != nil {
-		log.Fatal("Unable to migrate database: ", err)
+	if err := seed.Seed(db); err != nil {
+		log.Fatal("Unable to seed database: ", err)
 	}
 
 	router := gin.Default()

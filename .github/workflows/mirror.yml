@@ -36,6 +36,9 @@ jobs:
         - name: Test
           run: go test -v ./...
 
+        - name: Test GitHub seed
+          run: go test -v ./seed/...
+
     push-to-mirror:
       needs: tests-backend
 
