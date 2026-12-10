@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"main.go/auth"
+	"main.go/users"
 	"main.go/guard"
 	"main.go/migrations"
 	"main.go/services"
@@ -71,6 +72,7 @@ func main() {
 	router.GET("/services", guard.JwtGuard(), services.GetServices(db))
 	router.GET("/providers/oauth/github", guard.JwtGuard(), providers.ConnectOAuthGithub(db))
 	router.GET("/providers/oauth/github/callback", providers.GithubOAuthCallback(db))
+	router.GET("/users/me", guard.JwtGuard(), users.GetMe(db))
 
 	port := os.Getenv("PORT")
 	addr := ":" + port
