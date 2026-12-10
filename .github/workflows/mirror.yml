@@ -1,57 +1,23 @@
 name: Push to mirror
 
 on:
-  push:
-    branches:
-      - '**'
-  pull_request:
-    types:
-      - opened
-  workflow_dispatch:
+  workflow_call:
 
 jobs:
-    tests-backend:
-      runs-on: ubuntu-latest
-      defaults:
-        run:
-          working-directory: application/backend/src
-      env:
-        # The SQLite test driver (mattn/go-sqlite3) needs cgo; the Dockerfile
-        # disables it for the runtime image, but CI needs it enabled.
-        CGO_ENABLED: 1
-      steps:
-        - uses: actions/checkout@v7
+  push-to-mirror:
+    name: Push to mirror
+    if: ${{ github.repository_owner == 'bsukiennik' && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout commit
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
-        - uses: actions/setup-go@v5
-          with:
-            go-version-file: application/backend/src/go.mod
-            cache-dependency-path: application/backend/src/go.sum
-
-        - name: Build
-          run: go build ./...
-
-        - name: Vet
-          run: go vet ./...
-
-        - name: Test
-          run: go test -v ./...
-
-    push-to-mirror:
-      needs: tests-backend
-
-      name: Push to mirror
-      if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_owner == 'bsukiennik' }}
-      runs-on: ubuntu-latest
-      steps:
-        - name: Checkout commit
-          uses: actions/checkout@v7
-          with:
-            fetch-depth: 0
-
-        - name: Push to the mirror the repository
-          uses: pixta-dev/repository-mirroring-action@v1
-          with:
-            target_repo_url:
-              ${{ secrets.MIRROR_URL }}
-            ssh_private_key:
-              ${{ secrets.SSH_PRIVATE_KEY }}
+      - name: Push to the mirror the repository
+        uses: pixta-dev/repository-mirroring-action@v1
+        with:
+          target_repo_url:
+            ${{ secrets.MIRROR_URL }}
+          ssh_private_key:
+            ${{ secrets.SSH_PRIVATE_KEY }}

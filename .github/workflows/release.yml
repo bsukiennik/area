@@ -1,0 +1,23 @@
+name: Release
+
+on:
+  pull_request:
+    types:
+      - opened
+    branches:
+      - 'main'
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+
+  push-to-mirror:
+    needs: build
+    uses: ./.github/workflows/mirror.yml
+    secrets: inherit
+
+  check-release-integrity:
+    needs: push-to-mirror
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
