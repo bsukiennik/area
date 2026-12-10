@@ -1,0 +1,43 @@
+name: Artifact / mobile android
+
+on:
+  workflow_call:
+
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: application/mobile
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: application/mobile/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate native Android project
+        run: npx expo prebuild --platform android --clean
+
+      - name: Build release APK
+        run: ./gradlew assembleRelease --no-daemon
+        working-directory: application/mobile/android
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mobile-apk
+          path: application/mobile/android/app/build/outputs/apk/release/app-release.apk
