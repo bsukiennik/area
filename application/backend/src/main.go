@@ -7,7 +7,8 @@ import (
 
 	"main.go/auth"
 	"main.go/migrations"
-	"main.go/services"
+	_ "main.go/services"
+	"main.go/services/providers"
 	"main.go/guard"
 
 	"github.com/gin-gonic/gin"
@@ -67,8 +68,8 @@ func main() {
 		}
 		ginSwagger.WrapHandler(swaggerFiles.Handler)(c)
 	})
-	router.GET("/oauth/github", guard.JwtGuard(), services.ConnectOAuthGithub(db))
-	router.GET("/oauth/github/callback", services.GithubOAuthCallback(db))
+	router.GET("/providers/oauth/github", guard.JwtGuard(), providers.ConnectOAuthGithub(db))
+	router.GET("/providers/oauth/github/callback", providers.GithubOAuthCallback(db))
 
 	port := os.Getenv("PORT")
 	addr := ":" + port
