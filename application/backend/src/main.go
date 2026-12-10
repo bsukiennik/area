@@ -6,11 +6,13 @@ import (
 	"os"
 
 	"main.go/auth"
-	"main.go/users"
 	"main.go/guard"
 	"main.go/migrations"
 	"main.go/services"
 	"main.go/services/providers"
+	"main.go/users"
+
+	_ "main.go/docs"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-contrib/sessions/cookie"
@@ -32,6 +34,13 @@ func connectDB() (*gorm.DB, error) {
 	return db, err
 }
 
+// @title			AREA Backend API
+// @version		1.0
+// @description	Backend API for the AREA project.
+// @BasePath		/
+// @securityDefinitions.apikey	BearerAuth
+// @in						header
+// @name					Authorization
 func main() {
 	if err := godotenv.Load(".env"); err != nil {
 		log.Println("No .env file found, using environment variables")
