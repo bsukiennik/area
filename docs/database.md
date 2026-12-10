@@ -17,15 +17,10 @@ The document present each fileds of teh database.
 - created_at
 - updated_at
 
-<!-- ## Services
+## Services
 
 - id
-- created_at
-- updated_at
 - name
-- description
-- enabled
-- possible actions (text list) -->
 
 <!-- ## Services connections
 
@@ -45,9 +40,9 @@ The document present each fileds of teh database.
 - id
 - created_at
 - updated_at
-- name
+- name (unique per service)
 - description
-<!-- - service_id -->
+- service_id
 <!-- - parameters (ex: service, event, config) -->
 
 ## Conditions
@@ -55,8 +50,9 @@ The document present each fileds of teh database.
 - id
 - created_at
 - updated_at
-- name
+- name (unique per service)
 - description
+- service_id
 <!-- - parameters (holding condition) -->
 
 ## Reactions
@@ -64,9 +60,9 @@ The document present each fileds of teh database.
 - id
 - created_at
 - updated_at
-- name
+- name (unique per service)
 - description
-<!-- - service_id -->
+- service_id
 <!-- - parameters (ex: ) -->
 
 ## Workflows
