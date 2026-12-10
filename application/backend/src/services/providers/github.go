@@ -10,6 +10,7 @@ import (
 	"os"
 	"strconv"
 	"time"
+	"main.go/services"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
@@ -20,26 +21,20 @@ import (
 )
 
 type githubUser struct {
-	ID int `json:"id"`
+	ID    int    `json:"id"`
 	Login string `json:"login"`
 }
 
-type Service struct {
-	ID uint `gorm:"column:id"`
-	Name string `gorm:"column:name"`
-	CreatedAt time.Time `gorm:"column:created_at"`
-}
-
 type ServiceConnection struct {
-    ID uint `gorm:"column:id;primaryKey"`
-    UserID uint `gorm:"column:user_id"`
-    ServiceID uint `gorm:"column:service_id"`
-	ExternalAccountID string `gorm:"column:external_account_id"`
-	AccountName string `gorm:"column:account_name"`
-    AccessToken string `gorm:"column:access_token"`
-    TokenExpiresAt *time.Time `gorm:"column:token_expires_at"`
-    CreatedAt time.Time `gorm:"column:created_at"`
-    UpdatedAt time.Time `gorm:"column:updated_at"`
+	ID                uint       `gorm:"column:id;primaryKey"`
+	UserID            uint       `gorm:"column:user_id"`
+	ServiceID         uint       `gorm:"column:service_id"`
+	ExternalAccountID string     `gorm:"column:external_account_id"`
+	AccountName       string     `gorm:"column:account_name"`
+	AccessToken       string     `gorm:"column:access_token"`
+	TokenExpiresAt    *time.Time `gorm:"column:token_expires_at"`
+	CreatedAt         time.Time  `gorm:"column:created_at"`
+	UpdatedAt         time.Time  `gorm:"column:updated_at"`
 }
 
 func GetGithubOAuthURL() (*oauth2.Config, string, error) {
@@ -52,9 +47,9 @@ func GetGithubOAuthURL() (*oauth2.Config, string, error) {
 	}
 
 	githubConfig := &oauth2.Config{
-		ClientID: githubID,
+		ClientID: 	  githubID,
 		ClientSecret: githubSecret,
-		RedirectURL: redirectURL,
+		RedirectURL:  redirectURL,
 		Scopes: []string{
 			"user",
 			"repo",
@@ -66,7 +61,16 @@ func GetGithubOAuthURL() (*oauth2.Config, string, error) {
 	return githubConfig, state, nil
 }
 
-
+// ConnectOAuthGithub godoc
+//
+//	@Summary		Start GitHub OAuth connection
+//	@Description	Redirect the user to GitHub to authorize the application. The OAuth state and user ID are saved in the session.
+//	@Tags			providers
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Success		303	"See Other"
+//	@Failure		500	{object}	map[string]string
+//	@Router			/providers/oauth/github [get]
 func ConnectOAuthGithub(_ *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		config, state, err := GetGithubOAuthURL()
@@ -93,7 +97,7 @@ func ConnectOAuthGithub(_ *gorm.DB) gin.HandlerFunc {
 }
 
 func CreateConnection(c *gin.Context, token *oauth2.Token, db *gorm.DB, user githubUser, userID any) *ServiceConnection {
-	var githubService Service
+	var githubService services.Service
 
 	if err := db.Where("name = ?", "GitHub").First(&githubService).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "2" + err.Error()})
@@ -107,16 +111,30 @@ func CreateConnection(c *gin.Context, token *oauth2.Token, db *gorm.DB, user git
 	}
 
 	connection := &ServiceConnection{
-		UserID: uint(userIDUint),
-		ServiceID: githubService.ID,
+		UserID:            uint(userIDUint),
+		ServiceID:         githubService.ID,
 		ExternalAccountID: strconv.Itoa(user.ID),
-		AccountName: user.Login,
-		AccessToken: token.AccessToken,
-		TokenExpiresAt: &token.Expiry,
+		AccountName:       user.Login,
+		AccessToken:       token.AccessToken,
+		TokenExpiresAt:    &token.Expiry,
 	}
 	return connection
 }
 
+// GithubOAuthCallback godoc
+//
+//	@Summary		Complete GitHub OAuth connection
+//	@Description	Validate the session state, exchange the authorization code for an access token, save the service connection and redirect to /islogin with the GitHub account details.
+//	@Tags			providers
+//	@Produce		json
+//	@Param			code	query		string	true	"OAuth authorization code"
+//	@Param			state	query		string	true	"OAuth state saved in the session"
+//	@Success		303		"See Other"
+//	@Failure		400		{object}	map[string]string
+//	@Failure		401		{object}	map[string]string
+//	@Failure		500		{object}	map[string]string
+//	@Failure		502		{object}	map[string]string
+//	@Router			/providers/oauth/github/callback [get]
 func GithubOAuthCallback(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		session := sessions.Default(c)

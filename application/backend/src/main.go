@@ -6,11 +6,13 @@ import (
 	"os"
 
 	"main.go/auth"
-	"main.go/migrations"
-	_ "main.go/services"
-	"main.go/services/providers"
 	"main.go/guard"
+	"main.go/migrations"
+	"main.go/services"
+	"main.go/services/providers"
 
+	"github.com/gin-contrib/sessions"
+	"github.com/gin-contrib/sessions/cookie"
 	"github.com/gin-gonic/gin"
 	_ "github.com/golang-jwt/jwt/v5"
 	"github.com/joho/godotenv"
@@ -19,8 +21,6 @@ import (
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
 	"gorm.io/driver/postgres"
-	"github.com/gin-contrib/sessions"
-	"github.com/gin-contrib/sessions/cookie"
 	"gorm.io/gorm"
 )
 
@@ -68,6 +68,7 @@ func main() {
 		}
 		ginSwagger.WrapHandler(swaggerFiles.Handler)(c)
 	})
+	router.GET("/services", guard.JwtGuard(), services.GetServices(db))
 	router.GET("/providers/oauth/github", guard.JwtGuard(), providers.ConnectOAuthGithub(db))
 	router.GET("/providers/oauth/github/callback", providers.GithubOAuthCallback(db))
 
