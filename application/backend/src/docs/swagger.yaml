@@ -1,5 +1,20 @@
 basePath: /
 definitions:
+  auth.User:
+    properties:
+      active:
+        type: boolean
+      created_at:
+        type: string
+      email:
+        type: string
+      id:
+        type: integer
+      role:
+        type: string
+      updated_at:
+        type: string
+    type: object
   auth.credentials:
     properties:
       email:
@@ -204,6 +219,33 @@ paths:
       summary: List services
       tags:
       - services
+  /users/me:
+    get:
+      description: Return the profile of the authenticated user.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Current user
+          schema:
+            $ref: '#/definitions/auth.User'
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get current user
+      tags:
+      - users
 securityDefinitions:
   BearerAuth:
     in: header
