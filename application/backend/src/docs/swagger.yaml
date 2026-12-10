@@ -1,3 +1,4 @@
+basePath: /
 definitions:
   auth.credentials:
     properties:
@@ -9,8 +10,20 @@ definitions:
     - email
     - password
     type: object
+  services.Service:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: integer
+      name:
+        type: string
+    type: object
 info:
   contact: {}
+  description: Backend API for the AREA project.
+  title: AREA Backend API
+  version: "1.0"
 paths:
   /login:
     post:
@@ -59,6 +72,74 @@ paths:
       summary: Login
       tags:
       - auth
+  /providers/oauth/github:
+    get:
+      description: Redirect the user to GitHub to authorize the application. The OAuth
+        state and user ID are saved in the session.
+      produces:
+      - application/json
+      responses:
+        "303":
+          description: See Other
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Start GitHub OAuth connection
+      tags:
+      - providers
+  /providers/oauth/github/callback:
+    get:
+      description: Validate the session state, exchange the authorization code for
+        an access token, save the service connection and redirect to /islogin with
+        the GitHub account details.
+      parameters:
+      - description: OAuth authorization code
+        in: query
+        name: code
+        required: true
+        type: string
+      - description: OAuth state saved in the session
+        in: query
+        name: state
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "303":
+          description: See Other
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "502":
+          description: Bad Gateway
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Complete GitHub OAuth connection
+      tags:
+      - providers
   /register:
     post:
       consumes:
@@ -100,4 +181,32 @@ paths:
       summary: Register a user
       tags:
       - auth
+  /services:
+    get:
+      description: Return all available external services.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Available services
+          schema:
+            items:
+              $ref: '#/definitions/services.Service'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List services
+      tags:
+      - services
+securityDefinitions:
+  BearerAuth:
+    in: header
+    name: Authorization
+    type: apiKey
 swagger: "2.0"

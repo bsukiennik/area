@@ -6,7 +6,13 @@ import (
 	"os"
 
 	"main.go/auth"
+	"main.go/guard"
+	"main.go/migrations"
+	"main.go/services"
+	"main.go/services/providers"
 
+	"github.com/gin-contrib/sessions"
+	"github.com/gin-contrib/sessions/cookie"
 	"github.com/gin-gonic/gin"
 	_ "github.com/golang-jwt/jwt/v5"
 	"github.com/joho/godotenv"
@@ -26,7 +32,7 @@ func connectDB() (*gorm.DB, error) {
 }
 
 func main() {
-	if err := godotenv.Load("../../.env"); err != nil {
+	if err := godotenv.Load(".env"); err != nil {
 		log.Println("No .env file found, using environment variables")
 	}
 
@@ -36,7 +42,22 @@ func main() {
 		log.Fatal("Unable to connect to database: ", err)
 	}
 
+	if err := migrations.Migrate(db); err != nil {
+		log.Fatal("Unable to migrate database: ", err)
+	}
+
 	router := gin.Default()
+	store := cookie.NewStore([]byte(os.Getenv("SESSION_SECRET")))
+
+	store.Options(sessions.Options{
+		Path:     "/",
+		MaxAge:   3600,
+		HttpOnly: true,
+		Secure:   false, // HTTP localhost
+		SameSite: http.SameSiteLaxMode,
+	})
+
+	router.Use(sessions.Sessions("area_session", store))
 
 	router.POST("/register", auth.Register(db))
 	router.POST("/login", auth.Login(db))
@@ -47,6 +68,9 @@ func main() {
 		}
 		ginSwagger.WrapHandler(swaggerFiles.Handler)(c)
 	})
+	router.GET("/services", guard.JwtGuard(), services.GetServices(db))
+	router.GET("/providers/oauth/github", guard.JwtGuard(), providers.ConnectOAuthGithub(db))
+	router.GET("/providers/oauth/github/callback", providers.GithubOAuthCallback(db))
 
 	port := os.Getenv("PORT")
 	addr := ":" + port
