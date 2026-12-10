@@ -1,0 +1,23 @@
+name: Images
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+
+  backend:
+    needs: build
+    uses: ./.github/workflows/artifact-backend.yml
+
+  frontend:
+    needs: build
+    uses: ./.github/workflows/artifact-frontend.yml
