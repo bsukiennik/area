@@ -12,8 +12,7 @@ CREATE TABLE if NOT EXISTS users (
 -- services tables
 CREATE TABLE if NOT EXISTS services (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    name VARCHAR(255) NOT NULL UNIQUE,
-    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+    name VARCHAR(255) NOT NULL UNIQUE
 );
 
 CREATE TABLE if NOT EXISTS service_connections (
@@ -45,7 +44,16 @@ CREATE TABLE if NOT EXISTS actions (
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     name VARCHAR(20) NOT NULL,
-    description VARCHAR(255)
+    description VARCHAR(255),
+    service_id BIGINT NOT NULL,
+
+    CONSTRAINT actions_service_id_fk
+        FOREIGN KEY (service_id)
+        REFERENCES services(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT actions_service_name_uq
+        UNIQUE (service_id, name)
 );
 
 -- conditions table
@@ -54,7 +62,16 @@ CREATE TABLE if NOT EXISTS conditions (
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     name VARCHAR(20) NOT NULL,
-    description VARCHAR(255)
+    description VARCHAR(255),
+    service_id BIGINT NOT NULL,
+
+    CONSTRAINT conditions_service_id_fk
+        FOREIGN KEY (service_id)
+        REFERENCES services(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT conditions_service_name_uq
+        UNIQUE (service_id, name)
 );
 
 -- reactions table
@@ -63,7 +80,16 @@ CREATE TABLE if NOT EXISTS reactions (
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     name VARCHAR(20) NOT NULL,
-    description VARCHAR(255)
+    description VARCHAR(255),
+    service_id BIGINT NOT NULL,
+
+    CONSTRAINT reactions_service_id_fk
+        FOREIGN KEY (service_id)
+        REFERENCES services(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT reactions_service_name_uq
+        UNIQUE (service_id, name)
 );
 
 -- workflows table
@@ -82,27 +108,27 @@ CREATE TABLE if NOT EXISTS workflows (
     CONSTRAINT owner_id_fk
         FOREIGN KEY (owner_id)
         REFERENCES users(id)
-        ON DELETE CASCADE
+        ON DELETE CASCADE,
 
     CONSTRAINT action_id_fk
         FOREIGN KEY (action_id)
         REFERENCES actions(id)
-        ON DELETE CASCADE
-    
+        ON DELETE CASCADE,
+
     CONSTRAINT condition_id_fk
         FOREIGN KEY (condition_id)
         REFERENCES conditions(id)
-        ON DELETE CASCADE
+        ON DELETE CASCADE,
 
     CONSTRAINT reaction_true_id_fk
         FOREIGN KEY (reaction_true_id)
         REFERENCES reactions(id)
-        ON DELETE CASCADE
-    
+        ON DELETE CASCADE,
+
     CONSTRAINT reaction_false_id_fk
         FOREIGN KEY (reaction_false_id)
         REFERENCES reactions(id)
-        ON DELETE CASCADE
+        ON DELETE CASCADE,
 
     CHECK (
         (condition_id IS NULL AND reaction_true_id IS NOT NULL AND reaction_false_id IS NULL)
