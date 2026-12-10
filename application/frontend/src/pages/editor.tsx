@@ -6,6 +6,7 @@ import {
   Controls,
   Handle,
   MarkerType,
+  Panel,
   Position,
   addEdge,
   type Connection,
@@ -18,6 +19,7 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/style.css'
 import Header from '../components/header.tsx'
+import { API_URL, getToken } from '../auth.ts'
 import {
   fetchNodeCatalog,
   groupByService,
@@ -133,6 +135,9 @@ function Editor() {
   const [openMenu, setOpenMenu] = useState<NodeKind | null>(null)
   const [nodeCatalog, setNodeCatalog] = useState<NodeCatalog | null>(null)
   const [nodeCatalogError, setNodeCatalogError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [saveStatus, setSaveStatus] = useState<string | null>(null)
+  const [saveError, setSaveError] = useState(false)
   const toolbarRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -210,6 +215,65 @@ function Editor() {
   function clearWorkflow() {
     setNodes([])
     setEdges([])
+    setSaveStatus(null)
+    setSaveError(false)
+  }
+
+  async function saveWorkflow() {
+    const trimmedName = name.trim()
+    if (!trimmedName) {
+      setSaveStatus('Give the workflow a name first')
+      setSaveError(true)
+      return
+    }
+    if (trimmedName.length > 20) {
+      setSaveStatus('The workflow name must be 20 characters or fewer')
+      setSaveError(true)
+      return
+    }
+
+    setSaving(true)
+    setSaveStatus(null)
+    setSaveError(false)
+
+    try {
+      const token = getToken()
+      const response = await fetch(`${API_URL}/workflows`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          name: trimmedName,
+          nodes: nodes.map((node) => ({
+            id: node.id,
+            type: node.type ?? '',
+            catalogId: node.data.catalogId,
+          })),
+          edges: edges.map((edge) => ({
+            source: edge.source,
+            target: edge.target,
+            sourceHandle: edge.sourceHandle ?? null,
+            targetHandle: edge.targetHandle ?? null,
+          })),
+        }),
+      })
+
+      const data = (await response.json().catch(() => null)) as
+        | { id?: number; error?: string }
+        | null
+      if (!response.ok || data?.id === undefined) {
+        throw new Error(data?.error ?? 'Unable to save the workflow')
+      }
+      setSaveStatus(`Workflow ${data.id} saved`)
+      setSaveError(false)
+    } catch (error) {
+      setSaveStatus(error instanceof Error ? error.message : 'Unable to save the workflow')
+      setSaveError(true)
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -218,12 +282,6 @@ function Editor() {
       <h1 className="editor-title">Workflow editor</h1>
       <div className="canvas-grille">
         <div className="canvas-toolbar" ref={toolbarRef}>
-          <input
-            type="text"
-            placeholder="Workflow name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
           {nodeKinds.map((kind) => (
             <AddNodeMenu
               key={kind}
@@ -253,6 +311,23 @@ function Editor() {
           >
             <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="#D5D9E0" />
             <Controls />
+            <Panel position="bottom-center" className="canvas-footer nopan nowheel">
+              <input
+                type="text"
+                placeholder="Workflow name"
+                maxLength={20}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
+              <div className="canvas-footer-actions">
+                <button type="button" onClick={saveWorkflow} disabled={saving}>
+                  {saving ? 'Saving…' : 'Save'}
+                </button>
+              </div>
+              <p className={`save-status${saveError ? ' save-status-error' : ''}`} role="status">
+                {saveStatus}
+              </p>
+            </Panel>
           </ReactFlow>
         </div>
       </div>

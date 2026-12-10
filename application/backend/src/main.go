@@ -14,6 +14,7 @@ import (
 	"main.go/users"
 
 	_ "main.go/docs"
+	"main.go/workflows"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-contrib/sessions/cookie"
@@ -105,6 +106,7 @@ func main() {
 	})
 	router.GET("/services", guard.JwtGuard(), services.GetServices(db))
 	router.GET("/node-catalog", guard.JwtGuard(), nodecatalog.GetNodeCatalog(db))
+	router.POST("/workflows", guard.JwtGuard(), workflows.CreateWorkflow(db))
 	router.GET("/providers/oauth/github", guard.JwtGuard(), providers.ConnectOAuthGithub(db))
 	router.GET("/providers/oauth/github/callback", providers.GithubOAuthCallback(db))
 	router.GET("/users/me", guard.JwtGuard(), users.GetMe(db))
