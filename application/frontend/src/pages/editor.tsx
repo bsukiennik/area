@@ -18,9 +18,20 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/style.css'
 import Header from '../components/header.tsx'
-import { workflowCatalog, type NodeKind } from '../workflowCatalog.ts'
+import {
+  fetchNodeCatalog,
+  groupByService,
+  type NodeCatalog,
+  type NodeCatalogItem,
+  type NodeKind,
+} from '../nodeCatalog.ts'
 
-type WorkflowNode = Node<{ label: string }, NodeKind>
+type WorkflowNodeData = {
+  label: string
+  catalogId?: number
+}
+
+type WorkflowNode = Node<WorkflowNodeData, NodeKind>
 
 const nodeKinds: NodeKind[] = ['action', 'condition', 'reaction']
 
@@ -68,11 +79,13 @@ const nodeTypes = {
 type AddNodeMenuProps = {
   kind: NodeKind
   open: boolean
+  items: NodeCatalogItem[] | null
+  error: string | null
   onToggle: () => void
-  onSelect: (label: string) => void
+  onSelect: (item: NodeCatalogItem) => void
 }
 
-function AddNodeMenu({ kind, open, onToggle, onSelect }: AddNodeMenuProps) {
+function AddNodeMenu({ kind, open, items, error, onToggle, onSelect }: AddNodeMenuProps) {
   return (
     <div className="node-menu-wrapper">
       <button type="button" aria-expanded={open} onClick={onToggle}>
@@ -80,26 +93,33 @@ function AddNodeMenu({ kind, open, onToggle, onSelect }: AddNodeMenuProps) {
       </button>
       {open && (
         <div className="node-menu">
-          {workflowCatalog[kind].map((category) => (
-            <div className="node-menu-category" key={category.name}>
-              <div className="node-menu-category-title">{category.name}</div>
-              {category.services.map((service) => (
-                <div className="node-menu-service" key={service.name}>
-                  <div className="node-menu-service-title">{service.name}</div>
-                  {service.items.map((item) => (
+          {error ? (
+            <div className="node-menu-message">{error}</div>
+          ) : items === null ? (
+            <div className="node-menu-message">Loading…</div>
+          ) : items.length === 0 ? (
+            <div className="node-menu-message">No {kind}s available</div>
+          ) : (
+            <div className="node-menu-category">
+              <div className="node-menu-category-title">Services</div>
+              {groupByService(items).map(([service, serviceItems]) => (
+                <div className="node-menu-service" key={service}>
+                  <div className="node-menu-service-title">{service}</div>
+                  {serviceItems.map((item) => (
                     <button
                       type="button"
                       className="node-menu-item"
-                      key={item}
-                      onClick={() => onSelect(`${service.name} · ${item}`)}
+                      key={item.id}
+                      title={item.description ?? undefined}
+                      onClick={() => onSelect(item)}
                     >
-                      {item}
+                      {item.name}
                     </button>
                   ))}
                 </div>
               ))}
             </div>
-          ))}
+          )}
         </div>
       )}
     </div>
@@ -111,7 +131,27 @@ function Editor() {
   const [nodes, setNodes] = useState<WorkflowNode[]>([])
   const [edges, setEdges] = useState<Edge[]>([])
   const [openMenu, setOpenMenu] = useState<NodeKind | null>(null)
+  const [nodeCatalog, setNodeCatalog] = useState<NodeCatalog | null>(null)
+  const [nodeCatalogError, setNodeCatalogError] = useState<string | null>(null)
   const toolbarRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    let cancelled = false
+
+    fetchNodeCatalog()
+      .then((data) => {
+        if (!cancelled) setNodeCatalog(data)
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setNodeCatalogError(error instanceof Error ? error.message : 'Unable to load the node catalog')
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   useEffect(() => {
     if (!openMenu) return
@@ -154,14 +194,14 @@ function Editor() {
     [edges],
   )
 
-  function addNode(kind: NodeKind, label: string) {
+  function addNode(kind: NodeKind, item: NodeCatalogItem) {
     setNodes((current) => [
       ...current,
       {
         id: crypto.randomUUID(),
         position: { x: 0, y: 0 },
         type: kind,
-        data: { label },
+        data: { label: `${item.service} · ${item.name}`, catalogId: item.id },
       },
     ])
     setOpenMenu(null)
@@ -189,8 +229,10 @@ function Editor() {
               key={kind}
               kind={kind}
               open={openMenu === kind}
+              items={nodeCatalog?.[kind] ?? null}
+              error={nodeCatalogError}
               onToggle={() => setOpenMenu((current) => (current === kind ? null : kind))}
-              onSelect={(label) => addNode(kind, label)}
+              onSelect={(item) => addNode(kind, item)}
             />
           ))}
           <button type="button" onClick={clearWorkflow}>Clear</button>

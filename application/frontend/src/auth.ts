@@ -1,5 +1,5 @@
 const TOKEN_KEY = 'area-jwt'
-const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/$/, '')
+export const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/$/, '')
 
 export type AuthUser = {
   id: number
