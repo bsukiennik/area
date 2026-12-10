@@ -51,6 +51,42 @@ body {
   padding: 12px;
 }
 
+.canvas-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border: 1px solid #E5E7EB;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.canvas-footer input {
+  width: min(320px, 100%);
+  padding: 6px 8px;
+  border: 1px solid #D1D5DB;
+  border-radius: 4px;
+}
+
+.canvas-footer-actions {
+  display: flex;
+  justify-content: center;
+}
+
+.save-status {
+  min-height: 18px;
+  margin: 0;
+  font-size: 13px;
+  color: #6B7280;
+  text-align: center;
+}
+
+.save-status-error {
+  color: #B91C1C;
+}
+
 .node-menu-wrapper {
   position: relative;
 }
@@ -119,6 +155,7 @@ body {
 
 .editor-buttons button,
 .canvas-toolbar button,
+.canvas-footer button,
 .service button {
   background: none;
   padding: 3px 22px;
