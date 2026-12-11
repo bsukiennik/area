@@ -1,12 +1,6 @@
 ARG NODE_VERSION=24.14.0-alpine
 
-FROM node:${NODE_VERSION}
-
-ARG VERSION=dev
-ARG COMMIT=unknown
-
-LABEL org.opencontainers.image.version="${VERSION}" \
-      org.opencontainers.image.revision="${COMMIT}"
+FROM node:${NODE_VERSION} AS build
 
 WORKDIR /app
 
@@ -18,6 +12,20 @@ RUN pnpm install --frozen-lockfile
 
 COPY . .
 
-EXPOSE 5173
+ARG VITE_API_URL=http://localhost:8080
+ENV VITE_API_URL=${VITE_API_URL}
 
-CMD ["pnpm", "run", "dev"]
+RUN pnpm run build
+
+FROM nginx:alpine
+
+ARG VERSION=dev
+ARG COMMIT=unknown
+
+LABEL org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${COMMIT}"
+
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist /usr/share/nginx/html
+
+EXPOSE 80
