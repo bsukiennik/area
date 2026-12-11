@@ -7,12 +7,14 @@ import (
 
 	"main.go/auth"
 	"main.go/guard"
-	"main.go/migrations"
+	"main.go/nodecatalog"
+	"main.go/seed"
 	"main.go/services"
 	"main.go/services/providers"
 	"main.go/users"
 
 	_ "main.go/docs"
+	"main.go/workflows"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-contrib/sessions/cookie"
@@ -41,6 +43,29 @@ func connectDB() (*gorm.DB, error) {
 // @securityDefinitions.apikey	BearerAuth
 // @in						header
 // @name					Authorization
+func corsMiddleware() gin.HandlerFunc {
+	allowedOrigin := os.Getenv("FRONTEND_ORIGIN")
+
+	return func(c *gin.Context) {
+		origin := c.GetHeader("Origin")
+		if origin != "" {
+			if allowedOrigin != "" && origin != allowedOrigin {
+				c.AbortWithStatus(http.StatusForbidden)
+				return
+			}
+			c.Header("Access-Control-Allow-Origin", origin)
+			c.Header("Vary", "Origin")
+			c.Header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+			c.Header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+		}
+		if c.Request.Method == http.MethodOptions {
+			c.AbortWithStatus(http.StatusNoContent)
+			return
+		}
+		c.Next()
+	}
+}
+
 func main() {
 	if err := godotenv.Load(".env"); err != nil {
 		log.Println("No .env file found, using environment variables")
@@ -52,8 +77,8 @@ func main() {
 		log.Fatal("Unable to connect to database: ", err)
 	}
 
-	if err := migrations.Migrate(db); err != nil {
-		log.Fatal("Unable to migrate database: ", err)
+	if err := seed.Seed(db); err != nil {
+		log.Fatal("Unable to seed database: ", err)
 	}
 
 	router := gin.Default()
@@ -68,6 +93,7 @@ func main() {
 	})
 
 	router.Use(sessions.Sessions("area_session", store))
+	router.Use(corsMiddleware())
 
 	router.POST("/register", auth.Register(db))
 	router.POST("/login", auth.Login(db))
@@ -79,6 +105,8 @@ func main() {
 		ginSwagger.WrapHandler(swaggerFiles.Handler)(c)
 	})
 	router.GET("/services", guard.JwtGuard(), services.GetServices(db))
+	router.GET("/node-catalog", guard.JwtGuard(), nodecatalog.GetNodeCatalog(db))
+	router.POST("/workflows", guard.JwtGuard(), workflows.CreateWorkflow(db))
 	router.GET("/providers/oauth/github", guard.JwtGuard(), providers.ConnectOAuthGithub(db))
 	router.GET("/providers/oauth/github/callback", providers.GithubOAuthCallback(db))
 	router.GET("/users/me", guard.JwtGuard(), users.GetMe(db))

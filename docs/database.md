@@ -4,9 +4,9 @@ This project has to handle data in the backend and communicate it in the fronten
 
 Since we do not know everything we need yet, this document is temporary and is here to help.
 
-## Users
+The document present each fileds of teh database.
 
-Users are a must, they will be defined like that:
+## Users
 
 - id
 - email
@@ -20,14 +20,9 @@ Users are a must, they will be defined like that:
 ## Services
 
 - id
-- created_at
-- updated_at
 - name
-- description
-- enabled
-- possible actions (text list)
 
-## Services connections
+<!-- ## Services connections
 
 - id
 - user_id
@@ -38,56 +33,56 @@ Users are a must, they will be defined like that:
 - refresh_token
 - expires_at
 - created_at
-- updated_at
+- updated_at -->
 
-## Workflows
-
-- id
-- created_at
-- updated_at
-- user_id
-- name
-- description
-- trigger / action
-- condition? (optional)
-- reactions
-- enabled
-
-## Triggers
+## Actions
 
 - id
 - created_at
 - updated_at
+- name (unique per service)
 - description
-- workflow_id
 - service_id
-- parameters (ex: service, event, config)
-
-## Reactions
-
-- id
-- created_at
-- updated_at
-- description
-- workflow_id
-- service_id
-- parameters (ex: )
+<!-- - parameters (ex: service, event, config) -->
 
 ## Conditions
 
 - id
 - created_at
 - updated_at
+- name (unique per service)
 - description
-- workflow_id
-- parameters (holding condition)
+- service_id
+<!-- - parameters (holding condition) -->
 
-## Workflow execution
+## Reactions
+
+- id
+- created_at
+- updated_at
+- name (unique per service)
+- description
+- service_id
+<!-- - parameters (ex: ) -->
+
+## Workflows
+
+- id
+- created_at
+- updated_at
+- owner_id
+- name
+- description
+- action
+- condition (optional, no condition -> reaction_true)
+- reaction_true 
+- reaction_false
+
+<!-- ## Workflow execution
 
 - id
 - workflow_id
 - status
 - started_at
 - finished_at
-- error_message? (optional if no error)
-- created_at
+- error_message? (optional if no error) -->

@@ -36,6 +36,12 @@ jobs:
         - name: Test
           run: go test -v ./...
 
+        - name: Test GitHub seed
+          run: go test -v ./seed/...
+
+        - name: Test workflow rules
+          run: go test -v ./workflows/...
+
     push-to-mirror:
       needs: tests-backend
 
@@ -43,6 +49,7 @@ jobs:
       if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_owner == 'bsukiennik' }}
       runs-on: ubuntu-latest
       steps:
+
         - name: Checkout commit
           uses: actions/checkout@v7
           with:
