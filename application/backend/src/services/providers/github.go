@@ -9,7 +9,9 @@ import (
 	"net/url"
 	"os"
 	"strconv"
+	"strings"
 	"time"
+
 	"main.go/services"
 
 	"github.com/gin-contrib/sessions"
@@ -47,7 +49,7 @@ func GetGithubOAuthURL() (*oauth2.Config, string, error) {
 	}
 
 	githubConfig := &oauth2.Config{
-		ClientID: 	  githubID,
+		ClientID:     githubID,
 		ClientSecret: githubSecret,
 		RedirectURL:  redirectURL,
 		Scopes: []string{
@@ -64,11 +66,11 @@ func GetGithubOAuthURL() (*oauth2.Config, string, error) {
 // ConnectOAuthGithub godoc
 //
 //	@Summary		Start GitHub OAuth connection
-//	@Description	Redirect the user to GitHub to authorize the application. The OAuth state and user ID are saved in the session.
+//	@Description	Return the GitHub authorization URL. The OAuth state and user ID are saved in the session so the frontend can navigate to it.
 //	@Tags			providers
 //	@Produce		json
 //	@Security		BearerAuth
-//	@Success		303	"See Other"
+//	@Success		200	{object}	map[string]string
 //	@Failure		500	{object}	map[string]string
 //	@Router			/providers/oauth/github [get]
 func ConnectOAuthGithub(_ *gorm.DB) gin.HandlerFunc {
@@ -92,7 +94,7 @@ func ConnectOAuthGithub(_ *gorm.DB) gin.HandlerFunc {
 			return
 		}
 
-		c.Redirect(http.StatusSeeOther, redirectURL)
+		c.JSON(http.StatusOK, gin.H{"url": redirectURL})
 	}
 }
 
@@ -124,7 +126,7 @@ func CreateConnection(c *gin.Context, token *oauth2.Token, db *gorm.DB, user git
 // GithubOAuthCallback godoc
 //
 //	@Summary		Complete GitHub OAuth connection
-//	@Description	Validate the session state, exchange the authorization code for an access token, save the service connection and redirect to /islogin with the GitHub account details.
+//	@Description	Validate the session state, exchange the authorization code for an access token, save the service connection and redirect to the frontend /services page with the GitHub account details.
 //	@Tags			providers
 //	@Produce		json
 //	@Param			code	query		string	true	"OAuth authorization code"
@@ -203,7 +205,11 @@ func GithubOAuthCallback(db *gorm.DB) gin.HandlerFunc {
 			return
 		}
 
-		redirectURL, err := url.Parse("/islogin")
+		frontendOrigin := os.Getenv("FRONTEND_ORIGIN")
+		if frontendOrigin == "" {
+			frontendOrigin = "http://localhost:5173"
+		}
+		redirectURL, err := url.Parse(strings.TrimRight(frontendOrigin, "/") + "/services")
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "10" + err.Error()})
 			return

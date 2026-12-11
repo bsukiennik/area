@@ -54,6 +54,7 @@ func corsMiddleware() gin.HandlerFunc {
 				return
 			}
 			c.Header("Access-Control-Allow-Origin", origin)
+			c.Header("Access-Control-Allow-Credentials", "true")
 			c.Header("Vary", "Origin")
 			c.Header("Access-Control-Allow-Headers", "Content-Type, Authorization")
 			c.Header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
@@ -105,6 +106,7 @@ func main() {
 		ginSwagger.WrapHandler(swaggerFiles.Handler)(c)
 	})
 	router.GET("/services", guard.JwtGuard(), services.GetServices(db))
+	router.GET("/services/connections", guard.JwtGuard(), providers.GetConnections(db))
 	router.GET("/node-catalog", guard.JwtGuard(), nodecatalog.GetNodeCatalog(db))
 	router.POST("/workflows", guard.JwtGuard(), workflows.CreateWorkflow(db))
 	router.GET("/providers/oauth/github", guard.JwtGuard(), providers.ConnectOAuthGithub(db))
