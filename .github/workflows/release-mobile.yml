@@ -1,4 +1,4 @@
-name: Release / mobile APK
+name: Release / version tag
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
       - 'v*'
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   metadata:
@@ -15,6 +15,10 @@ jobs:
       version: ${{ steps.meta.outputs.version }}
       version-code: ${{ steps.meta.outputs.version-code }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
       - name: Compute version metadata
         id: meta
         run: |
@@ -31,6 +35,75 @@ jobs:
             echo "version-code=$version_code"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Generate changelog
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          previous="$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)"
+          {
+            echo "# AREA ${TAG}"
+            echo
+            echo "Commit: \`${GITHUB_SHA}\`"
+            echo
+            echo "## Changes since ${previous:-initial release}"
+            echo
+            if [ -n "$previous" ]; then
+              git log --pretty=format:'- %s (%h)' "${previous}..${TAG}"
+            else
+              git log --pretty=format:'- %s (%h)' "$TAG"
+            fi
+            echo
+          } > changelog.md
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-notes
+          path: changelog.md
+
+  images:
+    needs: metadata
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      backend-ref: ${{ steps.retag.outputs.backend-ref }}
+      backend-digest: ${{ steps.retag.outputs.backend-digest }}
+      frontend-ref: ${{ steps.retag.outputs.frontend-ref }}
+      frontend-digest: ${{ steps.retag.outputs.frontend-digest }}
+    steps:
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Retag published images with the release version
+        id: retag
+        env:
+          VERSION: ${{ needs.metadata.outputs.version }}
+        run: |
+          set -euo pipefail
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          for app in backend frontend; do
+            image="ghcr.io/${owner}/area-${app}"
+            source="${image}:${GITHUB_SHA}"
+            target="${image}:${VERSION}"
+            if ! docker buildx imagetools inspect "$source" >/dev/null 2>&1; then
+              echo "Published image $source not found" >&2
+              exit 1
+            fi
+            docker buildx imagetools create --tag "$target" "$source" >/dev/null
+            digest="$(docker buildx imagetools inspect "$target" --format '{{.Manifest.Digest}}')"
+            {
+              echo "${app}-ref=${image}@${digest}"
+              echo "${app}-digest=${digest}"
+            } >> "$GITHUB_OUTPUT"
+          done
+
   apk:
     needs: metadata
     uses: ./.github/workflows/artifact-mobile.yml
@@ -39,25 +112,44 @@ jobs:
       version-code: ${{ needs.metadata.outputs.version-code }}
     secrets: inherit
 
-  attach:
-    needs: [metadata, apk]
+  release:
+    needs: [metadata, images, apk]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-notes
+          path: notes
+
       - uses: actions/download-artifact@v4
         with:
           name: mobile-apk
           path: dist
 
-      - name: Attach APK to release
+      - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
           VERSION: ${{ needs.metadata.outputs.version }}
+          BACKEND_REF: ${{ needs.images.outputs.backend-ref }}
+          FRONTEND_REF: ${{ needs.images.outputs.frontend-ref }}
         run: |
           set -euo pipefail
+          cp notes/changelog.md release-notes.md
+          {
+            echo
+            echo "## Published images"
+            echo "- backend: \`${BACKEND_REF}\`"
+            echo "- frontend: \`${FRONTEND_REF}\`"
+            echo
+            echo "Commit: \`${GITHUB_SHA}\`"
+          } >> release-notes.md
           apk="dist/app-release.apk"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$apk" --clobber
+            gh release edit "$TAG" --notes-file release-notes.md --title "AREA $VERSION"
           else
-            gh release create "$TAG" "$apk" --title "AREA $VERSION" --generate-notes
+            gh release create "$TAG" "$apk" --notes-file release-notes.md --title "AREA $VERSION"
           fi
