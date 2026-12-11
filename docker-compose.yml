@@ -34,18 +34,16 @@ services:
       retries: 10
 
   frontend:
-    build: ./application/frontend
+    build:
+      context: ./application/frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8080}
     restart: unless-stopped
     depends_on:
       backend:
         condition: service_healthy
-    environment:
-      VITE_API_URL: ${VITE_API_URL:-http://localhost:8080}
     ports:
-      - "${FRONTEND_PORT:-5173}:5173"
-    volumes:
-      - ./application/frontend:/app
-      - /app/node_modules
+      - "${FRONTEND_PORT:-5173}:80"
 
 volumes:
   db_data:
