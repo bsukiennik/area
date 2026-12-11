@@ -29,3 +29,9 @@ jobs:
 
       - name: Test
         run: go test -v ./...
+
+      - name: Test GitHub seed
+        run: go test -v ./seed/...
+
+      - name: Test workflow rules
+        run: go test -v ./workflows/...

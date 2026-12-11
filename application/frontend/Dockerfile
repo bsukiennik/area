@@ -2,6 +2,12 @@ ARG NODE_VERSION=24.14.0-alpine
 
 FROM node:${NODE_VERSION}
 
+ARG VERSION=dev
+ARG COMMIT=unknown
+
+LABEL org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${COMMIT}"
+
 WORKDIR /app
 
 # pnpm ships with Node through corepack
