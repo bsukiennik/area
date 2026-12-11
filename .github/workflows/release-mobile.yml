@@ -1,0 +1,63 @@
+name: Release / mobile APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  metadata:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      version-code: ${{ steps.meta.outputs.version-code }}
+    steps:
+      - name: Compute version metadata
+        id: meta
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid version tag: $GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+          IFS='.' read -r major minor patch <<< "$version"
+          version_code=$((10#$major * 10000 + 10#$minor * 100 + 10#$patch))
+          {
+            echo "version=$version"
+            echo "version-code=$version_code"
+          } >> "$GITHUB_OUTPUT"
+
+  apk:
+    needs: metadata
+    uses: ./.github/workflows/artifact-mobile.yml
+    with:
+      version: ${{ needs.metadata.outputs.version }}
+      version-code: ${{ needs.metadata.outputs.version-code }}
+    secrets: inherit
+
+  attach:
+    needs: [metadata, apk]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mobile-apk
+          path: dist
+
+      - name: Attach APK to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.metadata.outputs.version }}
+        run: |
+          set -euo pipefail
+          apk="dist/app-release.apk"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$apk" --clobber
+          else
+            gh release create "$TAG" "$apk" --title "AREA $VERSION" --generate-notes
+          fi
