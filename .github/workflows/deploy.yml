@@ -1,17 +1,19 @@
 name: Deploy
 
 on:
+  release:
+    types:
+      - published
   workflow_dispatch:
     inputs:
-      version:
-        description: Published image tag / release tag to deploy, e.g. v1.0.0-abc1234 or sha-abc1234
+      tag:
+        description: Published release tag to deploy, e.g. v1.2.3
         required: true
         type: string
-  workflow_run:
-    workflows:
-      - Release
-    types:
-      - completed
+
+concurrency:
+  group: deploy-local
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -19,39 +21,40 @@ permissions:
 
 jobs:
   deploy:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     env:
-      IMAGE_TAG: ${{ inputs.version }}
+      TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.release.tag_name }}
       REGISTRY_OWNER: ${{ github.repository_owner }}
-      GHCR_USER: ${{ github.actor }}
-      GHCR_TOKEN: ${{ secrets.GHCR_TOKEN || secrets.GITHUB_TOKEN }}
-      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-      DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
-      DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/area' }}
       POSTGRES_USER: ${{ vars.POSTGRES_USER || 'area' }}
       POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD || 'area' }}
       POSTGRES_DB: ${{ vars.POSTGRES_DB || 'area' }}
       SESSION_SECRET: ${{ secrets.SESSION_SECRET || 'change-me-in-production' }}
+      JWT_SECRET: ${{ secrets.JWT_SECRET || secrets.SESSION_SECRET || 'change-me-in-production' }}
+      FRONTEND_ORIGIN: ${{ vars.FRONTEND_ORIGIN || 'http://localhost:5173' }}
       GITHUB_ID: ${{ vars.GITHUB_ID || '' }}
       GITHUB_SECRET: ${{ secrets.GITHUB_SECRET || '' }}
       GITHUB_REDIRECT_URL: ${{ vars.GITHUB_REDIRECT_URL || 'http://localhost:8080/oauth/github/callback' }}
       VERSION_URL: ${{ vars.VERSION_URL || 'http://127.0.0.1:8080/version' }}
       FRONTEND_URL: ${{ vars.FRONTEND_URL || 'http://127.0.0.1:5173/' }}
-      COMPOSE_FILE: deploy/docker-compose.yml
-      ENV_FILE: deploy/.env
     steps:
       - uses: actions/checkout@v7
 
-      - name: Resolve released tag
-        if: github.event_name == 'workflow_run'
+      - name: Resolve previous release
+        id: previous
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          tag=$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq '.tag_name')
-          echo "IMAGE_TAG=${tag}" >> "$GITHUB_ENV"
+          mapfile -t tags < <(gh release list --limit 100 --json tagName --jq '.[].tagName')
+          previous=""
+          for i in "${!tags[@]}"; do
+            if [ "${tags[$i]}" = "$TAG" ] && [ $((i + 1)) -lt "${#tags[@]}" ]; then
+              previous="${tags[$i+1]}"
+              break
+            fi
+          done
+          echo "previous-tag=${previous}" >> "$GITHUB_OUTPUT"
+          echo "Previous release: ${previous:-none}"
 
       - name: Prepare deployment files
         run: |
@@ -59,11 +62,12 @@ jobs:
           cp application/database/init/001_init.sql deploy/init.sql
           {
             echo "REGISTRY_OWNER=${REGISTRY_OWNER}"
-            echo "IMAGE_TAG=${IMAGE_TAG}"
             echo "POSTGRES_USER=${POSTGRES_USER}"
             echo "POSTGRES_PASSWORD=${POSTGRES_PASSWORD}"
             echo "POSTGRES_DB=${POSTGRES_DB}"
             echo "SESSION_SECRET=${SESSION_SECRET}"
+            echo "JWT_SECRET=${JWT_SECRET}"
+            echo "FRONTEND_ORIGIN=${FRONTEND_ORIGIN}"
             echo "GITHUB_ID=${GITHUB_ID}"
             echo "GITHUB_SECRET=${GITHUB_SECRET}"
             echo "GITHUB_REDIRECT_URL=${GITHUB_REDIRECT_URL}"
@@ -71,37 +75,35 @@ jobs:
             echo "FRONTEND_URL=${FRONTEND_URL}"
           } > deploy/.env
 
-      - name: Configure SSH key
-        if: env.DEPLOY_HOST != ''
-        env:
-          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-        run: |
-          set -euo pipefail
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
-          chmod 600 ~/.ssh/id_deploy
-          ssh-keyscan -H -p "$DEPLOY_PORT" "$DEPLOY_HOST" >> ~/.ssh/known_hosts
-
-      - name: Deploy to remote host
-        if: env.DEPLOY_HOST != ''
-        run: |
-          set -euo pipefail
-          SSH="ssh -i ~/.ssh/id_deploy -p ${DEPLOY_PORT}"
-          $SSH "$DEPLOY_USER@$DEPLOY_HOST" "mkdir -p '$DEPLOY_PATH'"
-          scp -i ~/.ssh/id_deploy -P "$DEPLOY_PORT" \
-            deploy/docker-compose.yml deploy/.env deploy/init.sql scripts/deploy.sh \
-            "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/"
-          $SSH "$DEPLOY_USER@$DEPLOY_HOST" \
-            "printf '%s\n' '$GHCR_TOKEN' | docker login ghcr.io -u '$GHCR_USER' --password-stdin >/dev/null && cd '$DEPLOY_PATH' && chmod +x deploy.sh && bash deploy.sh '$IMAGE_TAG'"
-
-      - name: Log in to GHCR on the runner
-        if: env.DEPLOY_HOST == ''
-        uses: docker/login-action@v3
+      - uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Deploy on the runner
-        if: env.DEPLOY_HOST == ''
-        run: bash scripts/deploy.sh "$IMAGE_TAG"
+      - name: Deploy and verify
+        env:
+          PREVIOUS_TAG: ${{ steps.previous.outputs.previous-tag }}
+        run: |
+          set +e
+          bash scripts/deploy.sh "$TAG" 2>&1 | tee deploy.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          {
+            echo "## Deployment: ${TAG}"
+            echo
+            echo "- Previous release: \`${PREVIOUS_TAG:-none}\`"
+            if [ "$rc" -eq 0 ]; then
+              echo "- Result: success"
+            else
+              echo "- Result: failed; automatic rollback attempted"
+            fi
+            echo
+            echo "<details><summary>Deployment log</summary>"
+            echo
+            echo '```'
+            cat deploy.log
+            echo '```'
+            echo '</details>'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"

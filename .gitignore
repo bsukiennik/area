@@ -1,2 +1,4 @@
 .env
-CLAUDE.md
+deploy/init.sql
+deploy/.release
+deploy/.previous-release
