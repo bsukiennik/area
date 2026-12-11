@@ -6,6 +6,29 @@ on:
       - main
   workflow_dispatch:
   workflow_call:
+    outputs:
+      backend-image:
+        description: Backend image repository
+        value: ${{ jobs.backend.outputs.image }}
+      backend-tag:
+        description: Backend commit tag
+        value: ${{ jobs.backend.outputs.tag }}
+      backend-digest:
+        description: Backend image digest
+        value: ${{ jobs.backend.outputs.digest }}
+      frontend-image:
+        description: Frontend image repository
+        value: ${{ jobs.frontend.outputs.image }}
+      frontend-tag:
+        description: Frontend commit tag
+        value: ${{ jobs.frontend.outputs.tag }}
+      frontend-digest:
+        description: Frontend image digest
+        value: ${{ jobs.frontend.outputs.digest }}
+
+concurrency:
+  group: images-main
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -21,3 +44,43 @@ jobs:
   frontend:
     needs: build
     uses: ./.github/workflows/artifact-frontend.yml
+
+  manifest:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Write image manifest
+        env:
+          BACKEND_IMAGE: ${{ needs.backend.outputs.image }}
+          BACKEND_TAG: ${{ needs.backend.outputs.tag }}
+          BACKEND_DIGEST: ${{ needs.backend.outputs.digest }}
+          FRONTEND_IMAGE: ${{ needs.frontend.outputs.image }}
+          FRONTEND_TAG: ${{ needs.frontend.outputs.tag }}
+          FRONTEND_DIGEST: ${{ needs.frontend.outputs.digest }}
+        run: |
+          set -euo pipefail
+          version=$(jq -r '.expo.version' application/mobile/app.json)
+          {
+            echo "commit=${GITHUB_SHA}"
+            echo "version=${version}"
+            echo "backend_image=${BACKEND_IMAGE}"
+            echo "backend_tag=${BACKEND_TAG}"
+            echo "backend_ref=${BACKEND_IMAGE}@${BACKEND_DIGEST}"
+            echo "frontend_image=${FRONTEND_IMAGE}"
+            echo "frontend_tag=${FRONTEND_TAG}"
+            echo "frontend_ref=${FRONTEND_IMAGE}@${FRONTEND_DIGEST}"
+          } > image-manifest.txt
+          cat image-manifest.txt
+          {
+            echo "## Published images"
+            echo "- backend: \`${BACKEND_IMAGE}:${BACKEND_TAG}\`"
+            echo "- frontend: \`${FRONTEND_IMAGE}:${FRONTEND_TAG}\`"
+            echo "- commit: \`${GITHUB_SHA}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image-manifest
+          path: image-manifest.txt
