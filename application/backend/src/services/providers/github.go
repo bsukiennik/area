@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	_ "log"
+	"main.go/services"
 	"net/http"
 	"net/url"
 	"os"
@@ -52,8 +53,12 @@ func GetGithubOAuthURL() (*oauth2.Config, string, error) {
 		ClientID:     githubID,
 		ClientSecret: githubSecret,
 		RedirectURL:  redirectURL,
+		// read:user is enough for the callback (id/login); write:repo_hook is
+		// required to create repository webhooks through the REST API.
+		// Users who connected before these scopes were added must reauthorize.
 		Scopes: []string{
-			"user",
+			"read:user",
+			"write:repo_hook",
 			"repo",
 		},
 		Endpoint: github.Endpoint,
