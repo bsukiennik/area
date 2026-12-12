@@ -38,6 +38,27 @@ CREATE TABLE if NOT EXISTS service_connections (
         ON DELETE CASCADE
 );
 
+-- AREA-managed GitHub webhooks. No credentials are stored here: the OAuth
+-- token lives in service_connections and the webhook secret is read from the
+-- environment. One webhook per repository per GitHub connection.
+CREATE TABLE if NOT EXISTS webhook_subscriptions (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    service_connection_id BIGINT NOT NULL,
+    repository_id BIGINT NOT NULL,
+    repository_name VARCHAR(255) NOT NULL,
+    webhook_id BIGINT NOT NULL,
+
+    CONSTRAINT webhook_subscriptions_connection_fk
+        FOREIGN KEY (service_connection_id)
+        REFERENCES service_connections(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT webhook_subscriptions_connection_repo_uq
+        UNIQUE (service_connection_id, repository_id)
+);
+
 -- actions table
 CREATE TABLE if NOT EXISTS actions (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -171,6 +192,10 @@ FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 CREATE TRIGGER set_updated_at_workflows
 BEFORE UPDATE ON workflows
+FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER set_updated_at_webhook_subscriptions
+BEFORE UPDATE ON webhook_subscriptions
 FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 -- CREATE TABLE if NOT EXISTS refresh_tokens (
