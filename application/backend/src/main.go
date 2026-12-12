@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"os"
@@ -10,7 +11,11 @@ import (
 	"main.go/nodecatalog"
 	"main.go/seed"
 	"main.go/services"
+	"main.go/services/githubapi"
 	"main.go/services/providers"
+	githubreactions "main.go/services/reactions"
+	"main.go/services/webhooks"
+	githubadapter "main.go/services/webhooks/github"
 	"main.go/users"
 
 	_ "main.go/docs"
@@ -95,6 +100,32 @@ func main() {
 	router.Use(sessions.Sessions("area_session", store))
 	router.Use(corsMiddleware())
 
+	// Modules are composed here. The webhooks core is service-agnostic; each
+	// external service supplies a receiver and a creator adapter.
+	githubConfig, err := githubadapter.LoadConfig()
+	if err != nil {
+		// The rest of the API must keep working when webhooks are not configured.
+		log.Println("GitHub webhooks are not configured:", err)
+	}
+	githubClient := githubapi.New(0, githubConfig.APIURL, githubadapter.APIVersion)
+
+	registry := webhooks.NewRegistry()
+	registry.Register(
+		githubadapter.NewReceiver(githubConfig.WebhookSecret),
+		githubadapter.NewCreator(githubClient, githubConfig.WebhookURL, githubConfig.WebhookSecret),
+	)
+
+	connections := providers.GitHubConnections{}
+	reactionRegistry := webhooks.ReactionRegistry{
+		githubreactions.AddCommentName: githubreactions.NewAddComment(githubClient),
+	}
+	webhookWorker := webhooks.NewWorker(db, connections, workflows.MatchForEvent, reactionRegistry)
+	dispatcherCtx, stopDispatcher := context.WithCancel(context.Background())
+	defer stopDispatcher()
+	go webhookWorker.Start(dispatcherCtx)
+
+	webhookService := webhooks.NewService(db, registry, connections)
+
 	router.POST("/register", auth.Register(db))
 	router.POST("/login", auth.Login(db))
 	router.GET("/swagger/*any", func(c *gin.Context) {
@@ -110,6 +141,12 @@ func main() {
 	router.GET("/providers/oauth/github", guard.JwtGuard(), providers.ConnectOAuthGithub(db))
 	router.GET("/providers/oauth/github/callback", providers.GithubOAuthCallback(db))
 	router.GET("/users/me", guard.JwtGuard(), users.GetMe(db))
+	router.POST("/services/github/webhooks", guard.JwtGuard(), webhooks.CreateGithubWebhook(webhookService))
+	router.POST("/services/:service/webhooks", guard.JwtGuard(), webhooks.CreateWebhook(webhookService))
+	// External services cannot provide an AREA JWT: their deliveries are
+	// authenticated by the signature checked inside the receiver adapter.
+	router.POST("/webhooks/github", webhooks.GithubWebhookReceiver(registry, webhookWorker.Dispatcher(), "GitHub"))
+	router.POST("/webhooks/:service", webhooks.WebhookReceiver(registry, webhookWorker.Dispatcher(), ""))
 
 	port := os.Getenv("PORT")
 	addr := ":" + port
