@@ -5,12 +5,12 @@ import (
 	"errors"
 	"io"
 	_ "log"
+	"main.go/services"
 	"net/http"
 	"net/url"
 	"os"
 	"strconv"
 	"time"
-	"main.go/services"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
@@ -47,11 +47,15 @@ func GetGithubOAuthURL() (*oauth2.Config, string, error) {
 	}
 
 	githubConfig := &oauth2.Config{
-		ClientID: 	  githubID,
+		ClientID:     githubID,
 		ClientSecret: githubSecret,
 		RedirectURL:  redirectURL,
+		// read:user is enough for the callback (id/login); write:repo_hook is
+		// required to create repository webhooks through the REST API.
+		// Users who connected before these scopes were added must reauthorize.
 		Scopes: []string{
-			"user",
+			"read:user",
+			"write:repo_hook",
 			"repo",
 		},
 		Endpoint: github.Endpoint,
@@ -203,7 +207,7 @@ func GithubOAuthCallback(db *gorm.DB) gin.HandlerFunc {
 			return
 		}
 
-		redirectURL, err := url.Parse("/islogin")
+		redirectURL, err := url.Parse("/islogin") // il faut changer ce redirect avec un /profile car il est pour l'instant invalide
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "10" + err.Error()})
 			return
