@@ -25,6 +25,34 @@ definitions:
     - email
     - password
     type: object
+  nodecatalog.NodeCatalog:
+    properties:
+      actions:
+        items:
+          $ref: '#/definitions/nodecatalog.NodeCatalogItem'
+        type: array
+      conditions:
+        items:
+          $ref: '#/definitions/nodecatalog.NodeCatalogItem'
+        type: array
+      reactions:
+        items:
+          $ref: '#/definitions/nodecatalog.NodeCatalogItem'
+        type: array
+    type: object
+  nodecatalog.NodeCatalogItem:
+    properties:
+      description:
+        type: string
+      id:
+        type: integer
+      name:
+        type: string
+      service:
+        type: string
+      service_id:
+        type: integer
+    type: object
   services.Service:
     properties:
       created_at:
@@ -32,6 +60,76 @@ definitions:
       id:
         type: integer
       name:
+        type: string
+    type: object
+  webhooks.createWebhookRequest:
+    properties:
+      events:
+        items:
+          type: string
+        type: array
+      owner:
+        type: string
+      repo:
+        type: string
+      target:
+        type: string
+    required:
+    - events
+    type: object
+  webhooks.createWebhookResponse:
+    properties:
+      active:
+        type: boolean
+      created_at:
+        type: string
+      events:
+        items:
+          type: string
+        type: array
+      id:
+        type: integer
+      repository_id:
+        type: integer
+      repository_name:
+        type: string
+      webhook_id:
+        type: integer
+    type: object
+  workflows.CreateWorkflowRequest:
+    properties:
+      description:
+        type: string
+      edges:
+        items:
+          $ref: '#/definitions/workflows.WorkflowEdge'
+        type: array
+      name:
+        maxLength: 20
+        type: string
+      nodes:
+        items:
+          $ref: '#/definitions/workflows.WorkflowNode'
+        type: array
+    required:
+    - name
+    type: object
+  workflows.WorkflowEdge:
+    properties:
+      source:
+        type: string
+      sourceHandle:
+        type: string
+      target:
+        type: string
+    type: object
+  workflows.WorkflowNode:
+    properties:
+      catalogId:
+        type: integer
+      id:
+        type: string
+      type:
         type: string
     type: object
 info:
@@ -87,6 +185,28 @@ paths:
       summary: Login
       tags:
       - auth
+  /node-catalog:
+    get:
+      description: Return the actions, conditions and reactions available in the database,
+        grouped by kind and joined with their service.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/nodecatalog.NodeCatalog'
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get the node catalog
+      tags:
+      - node-catalog
   /providers/oauth/github:
     get:
       description: Redirect the user to GitHub to authorize the application. The OAuth
@@ -219,6 +339,140 @@ paths:
       summary: List services
       tags:
       - services
+  /services/{service}/webhooks:
+    post:
+      consumes:
+      - application/json
+      description: Create a webhook for any registered service using the authenticated
+        user's stored connection.
+      parameters:
+      - description: Service name (for example GitHub)
+        in: path
+        name: service
+        required: true
+        type: string
+      - description: Target and requested events
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/webhooks.createWebhookRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/webhooks.createWebhookResponse'
+        "400":
+          description: Invalid request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Expired or missing token
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Insufficient permissions
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Unknown service, connection or resource
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: Webhook already exists
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "502":
+          description: Service API failure
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create a service webhook
+      tags:
+      - webhooks
+  /services/github/webhooks:
+    post:
+      consumes:
+      - application/json
+      description: Create an AREA-managed webhook using the authenticated user's stored
+        GitHub OAuth connection. The URL and secret come from server configuration
+        and are never accepted from the client.
+      parameters:
+      - description: Repository owner, name and requested events (push, pull_request)
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/webhooks.createWebhookRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/webhooks.createWebhookResponse'
+        "400":
+          description: Invalid request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Expired or missing token
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Insufficient permissions
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Connection or repository not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: Webhook already exists
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Server error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "502":
+          description: Service API failure
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create a GitHub repository webhook
+      tags:
+      - webhooks
   /users/me:
     get:
       description: Return the profile of the authenticated user.
@@ -246,6 +500,141 @@ paths:
       summary: Get current user
       tags:
       - users
+  /webhooks/{service}:
+    post:
+      consumes:
+      - application/json
+      description: Verify a service-specific signature, normalize the delivery and
+        queue it for asynchronous workflow processing. No AREA JWT is used.
+      parameters:
+      - description: Service name (for example GitHub)
+        in: path
+        name: service
+        required: true
+        type: string
+      - description: GitHub HMAC-SHA256 signature (sha256=...)
+        in: header
+        name: X-Hub-Signature-256
+        type: string
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Delivery accepted or ignored
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Invalid payload
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Invalid signature
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Unknown service
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Receive a service webhook delivery
+      tags:
+      - webhooks
+  /webhooks/github:
+    post:
+      consumes:
+      - application/json
+      description: Verify the GitHub HMAC-SHA256 signature and queue the delivery
+        for asynchronous workflow processing. Authenticated with X-Hub-Signature-256,
+        no AREA JWT.
+      parameters:
+      - description: GitHub HMAC-SHA256 signature (sha256=...)
+        in: header
+        name: X-Hub-Signature-256
+        required: true
+        type: string
+      - description: GitHub event name
+        in: header
+        name: X-GitHub-Event
+        required: true
+        type: string
+      - description: Unique delivery id
+        in: header
+        name: X-GitHub-Delivery
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Delivery accepted or ignored
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Invalid JSON payload
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Invalid or missing signature
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Receive a GitHub webhook delivery
+      tags:
+      - webhooks
+  /workflows:
+    post:
+      consumes:
+      - application/json
+      description: Save a workflow graph, validating it against the database schema
+        rules.
+      parameters:
+      - description: Workflow graph
+        in: body
+        name: workflow
+        required: true
+        schema:
+          $ref: '#/definitions/workflows.CreateWorkflowRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create a workflow
+      tags:
+      - workflows
 securityDefinitions:
   BearerAuth:
     in: header
