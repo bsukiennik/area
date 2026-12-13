@@ -139,6 +139,7 @@ func main() {
 	router.GET("/services", guard.JwtGuard(), services.GetServices(db))
 	router.GET("/services/connections", guard.JwtGuard(), providers.GetConnections(db))
 	router.GET("/node-catalog", guard.JwtGuard(), nodecatalog.GetNodeCatalog(db))
+	router.GET("/workflows", guard.JwtGuard(), workflows.GetWorkflows(db))
 	router.POST("/workflows", guard.JwtGuard(), workflows.CreateWorkflow(db))
 	router.GET("/providers/oauth/github", guard.JwtGuard(), providers.ConnectOAuthGithub(db))
 	router.GET("/providers/oauth/github/callback", providers.GithubOAuthCallback(db))
