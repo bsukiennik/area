@@ -127,7 +127,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Redirect the user to GitHub to authorize the application. The OAuth state and user ID are saved in the session.",
+                "description": "Return the GitHub authorization URL. The OAuth state and user ID are saved in the session so the frontend can navigate to it.",
                 "produces": [
                     "application/json"
                 ],
@@ -136,8 +136,14 @@ const docTemplate = `{
                 ],
                 "summary": "Start GitHub OAuth connection",
                 "responses": {
-                    "303": {
-                        "description": "See Other"
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
                     },
                     "500": {
                         "description": "Internal Server Error",
@@ -153,7 +159,7 @@ const docTemplate = `{
         },
         "/providers/oauth/github/callback": {
             "get": {
-                "description": "Validate the session state, exchange the authorization code for an access token, save the service connection and redirect to /islogin with the GitHub account details.",
+                "description": "Validate the session state, exchange the authorization code for an access token, save the service connection and redirect to the frontend /services page with the GitHub account details.",
                 "produces": [
                     "application/json"
                 ],
@@ -304,6 +310,43 @@ const docTemplate = `{
                             "type": "array",
                             "items": {
                                 "$ref": "#/definitions/services.Service"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/services/connections": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Return the services connected by the current user, with their account name.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "services"
+                ],
+                "summary": "List the user's service connections",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/providers.Connection"
                             }
                         }
                     },
@@ -696,6 +739,50 @@ const docTemplate = `{
             }
         },
         "/workflows": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Return the workflows owned by the authenticated user. All saved workflows are enabled; there is no disable flag yet.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "workflows"
+                ],
+                "summary": "List the current user's workflows",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/workflows.Workflow"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            },
             "post": {
                 "security": [
                     {
@@ -845,6 +932,17 @@ const docTemplate = `{
                 }
             }
         },
+        "providers.Connection": {
+            "type": "object",
+            "properties": {
+                "account_name": {
+                    "type": "string"
+                },
+                "service": {
+                    "type": "string"
+                }
+            }
+        },
         "services.Service": {
             "type": "object",
             "properties": {
@@ -935,6 +1033,35 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/workflows.WorkflowNode"
                     }
+                }
+            }
+        },
+        "workflows.Workflow": {
+            "type": "object",
+            "properties": {
+                "condition": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "reaction": {
+                    "type": "string"
+                },
+                "reaction_false": {
+                    "type": "string"
+                },
+                "trigger": {
+                    "type": "string"
                 }
             }
         },

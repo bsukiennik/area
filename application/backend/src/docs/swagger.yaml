@@ -53,6 +53,13 @@ definitions:
       service_id:
         type: integer
     type: object
+  providers.Connection:
+    properties:
+      account_name:
+        type: string
+      service:
+        type: string
+    type: object
   services.Service:
     properties:
       created_at:
@@ -113,6 +120,25 @@ definitions:
         type: array
     required:
     - name
+    type: object
+  workflows.Workflow:
+    properties:
+      condition:
+        type: string
+      created_at:
+        type: string
+      description:
+        type: string
+      id:
+        type: integer
+      name:
+        type: string
+      reaction:
+        type: string
+      reaction_false:
+        type: string
+      trigger:
+        type: string
     type: object
   workflows.WorkflowEdge:
     properties:
@@ -209,13 +235,17 @@ paths:
       - node-catalog
   /providers/oauth/github:
     get:
-      description: Redirect the user to GitHub to authorize the application. The OAuth
-        state and user ID are saved in the session.
+      description: Return the GitHub authorization URL. The OAuth state and user ID
+        are saved in the session so the frontend can navigate to it.
       produces:
       - application/json
       responses:
-        "303":
-          description: See Other
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
         "500":
           description: Internal Server Error
           schema:
@@ -230,8 +260,8 @@ paths:
   /providers/oauth/github/callback:
     get:
       description: Validate the session state, exchange the authorization code for
-        an access token, save the service connection and redirect to /islogin with
-        the GitHub account details.
+        an access token, save the service connection and redirect to the frontend
+        /services page with the GitHub account details.
       parameters:
       - description: OAuth authorization code
         in: query
@@ -405,6 +435,30 @@ paths:
       summary: Create a service webhook
       tags:
       - webhooks
+  /services/connections:
+    get:
+      description: Return the services connected by the current user, with their account
+        name.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/providers.Connection'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List the user's service connections
+      tags:
+      - services
   /services/github/webhooks:
     post:
       consumes:
@@ -592,6 +646,35 @@ paths:
       tags:
       - webhooks
   /workflows:
+    get:
+      description: Return the workflows owned by the authenticated user. All saved
+        workflows are enabled; there is no disable flag yet.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/workflows.Workflow'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List the current user's workflows
+      tags:
+      - workflows
     post:
       consumes:
       - application/json
