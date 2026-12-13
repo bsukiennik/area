@@ -95,6 +95,30 @@ func TestCreateHookErrors(t *testing.T) {
 	}
 }
 
+func TestValidationErrorIncludesFieldDetails(t *testing.T) {
+	body := `{"message":"Validation Failed","errors":[{"resource":"Hook","field":"config.url","code":"invalid"},{"resource":"Hook","field":"events","code":"invalid","message":"Value gho_testtoken is not one of push, pull_request"}],"documentation_url":"https://docs.github.com/"}`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		_, _ = w.Write([]byte(body))
+	}))
+	defer server.Close()
+
+	client := New(time.Second, server.URL, "")
+	_, err := client.CreateHook(context.Background(), testToken, "alice", "repo", "https://example.com", testSecret, []string{"push"})
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("error = %v, want APIError", err)
+	}
+	for _, expected := range []string{"Validation Failed", "config.url", "events"} {
+		if !strings.Contains(apiErr.Message, expected) {
+			t.Errorf("message %q does not contain %q", apiErr.Message, expected)
+		}
+	}
+	if strings.Contains(err.Error(), testToken) || strings.Contains(err.Error(), testSecret) {
+		t.Fatalf("credentials leaked in error: %q", err.Error())
+	}
+}
+
 func TestGetRepository(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/repos/alice/repo" || r.Method != http.MethodGet {

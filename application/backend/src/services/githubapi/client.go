@@ -203,18 +203,68 @@ func (c *Client) do(req *http.Request, token string, out any, sensitive ...strin
 	return nil
 }
 
-type errorEnvelope struct {
+type errorDetail struct {
+	Field   string `json:"field"`
+	Code    string `json:"code"`
 	Message string `json:"message"`
 }
 
-// githubMessage extracts only the message field of a GitHub error response.
-// It never returns the raw body and strips any credential that might appear.
+type errorEnvelope struct {
+	Message string        `json:"message"`
+	Errors  []errorDetail `json:"errors"`
+}
+
+const (
+	maxErrorDetails = 5
+	maxErrorPartLen = 200
+)
+
+// githubMessage extracts the message and the field-level details of a GitHub
+// error response. It never returns the raw body and strips any credential
+// that might appear. "Validation Failed" responses are otherwise useless to
+// the person creating a webhook.
 func githubMessage(body []byte, sensitive ...string) string {
 	var envelope errorEnvelope
-	if err := json.Unmarshal(body, &envelope); err != nil || envelope.Message == "" {
+	if err := json.Unmarshal(body, &envelope); err != nil {
 		return "request rejected by github"
 	}
-	return sanitizeAll(envelope.Message, sensitive...)
+
+	parts := make([]string, 0, 1+len(envelope.Errors))
+	if envelope.Message != "" {
+		parts = append(parts, envelope.Message)
+	}
+	for i, detail := range envelope.Errors {
+		if i >= maxErrorDetails {
+			break
+		}
+		text := formatDetail(detail)
+		if text != "" {
+			parts = append(parts, text)
+		}
+	}
+	if len(parts) == 0 {
+		return "request rejected by github"
+	}
+	return sanitizeAll(strings.Join(parts, "; "), sensitive...)
+}
+
+func formatDetail(detail errorDetail) string {
+	message := detail.Message
+	if message == "" {
+		message = detail.Code
+	}
+	if detail.Field != "" && message != "" {
+		message = detail.Field + ": " + message
+	} else if detail.Field != "" {
+		message = detail.Field
+	}
+	if message == "" {
+		return ""
+	}
+	if len(message) > maxErrorPartLen {
+		message = message[:maxErrorPartLen] + "…"
+	}
+	return message
 }
 
 // sanitizeAll removes credentials from text that may be surfaced in an error.
