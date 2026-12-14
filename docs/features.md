@@ -111,5 +111,5 @@ Create documentation that records all architectural decisions and when each one 
 | `ENG-ADMIN` | 2 | Sacha | Not started | No admin routes or role-gated area |
 | `SEC-AUTH` | 2 | Sacha, Bastien | Partial | bcrypt, JWT and OAuth exist; no reproducible security-evidence package |
 | `SYS-K8S` | 3 | Bastien | Started | No Kubernetes manifests |
-| `ENG-ADR` | 1 | all | Partial | Comparisons, architectural questions, overview and change analysis exist; formal dated ADRs pending |
+| `ENG-ADR` | 1 | all | Partial | Comparisons, architectural questions and architecture overview exist; formal dated ADRs and change analysis pending |
 
