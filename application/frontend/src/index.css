@@ -162,6 +162,11 @@ body {
   border-radius: 2px;
 }
 
+.service button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .editor {
   display: flex;
   flex-direction: column;
@@ -226,7 +231,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  width: 400px;
+  width: 560px;
+  max-width: calc(100vw - 160px);
   padding: 40px 80px;
 }
 
@@ -237,6 +243,121 @@ body {
   padding: 6px 22px;
   border: 1px solid #8F8F9D;
   border-radius: 2px;
+}
+
+.service-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.workflow-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.workflow-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12px;
+  color: #6B7280;
+}
+
+.webhook-creator {
+  position: relative;
+}
+
+.webhook-creator button[aria-expanded="true"] {
+  border-color: #4B5563;
+  background: #F9FAFB;
+  box-shadow: 0 0 0 3px rgba(75, 85, 99, 0.15);
+}
+
+.webhook-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  width: 360px;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid #D1D5DB;
+  border-radius: 4px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+}
+
+.webhook-menu h2 {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+
+.webhook-menu form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.webhook-menu label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: #4B5563;
+}
+
+.webhook-menu input {
+  padding: 6px 8px;
+  border: 1px solid #D1D5DB;
+  border-radius: 4px;
+}
+
+.webhook-menu button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.webhook-hint {
+  margin: -4px 0 0;
+  font-size: 12px;
+  color: #6B7280;
+}
+
+.webhook-feedback,
+.webhook-feedback-error {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 2px;
+  font-size: 13px;
+}
+
+.webhook-feedback {
+  border: 1px solid #D1D5DB;
+  background: #F9FAFB;
+  color: #374151;
+}
+
+.webhook-feedback-error {
+  border: 1px solid #FCA5A5;
+  background: #FEF2F2;
+  color: #B91C1C;
+}
+
+.webhook-feedback p,
+.webhook-feedback-error p {
+  margin: 4px 0 0;
+}
+
+.webhook-feedback ul,
+.webhook-feedback-error ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.webhook-feedback li,
+.webhook-feedback-error li {
+  margin: 2px 0;
 }
 
 .editor-title {

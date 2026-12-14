@@ -17,7 +17,7 @@ function Header()
       <nav className="editor-buttons">
         <Link to="/workflows">Workflows</Link>
         <Link to="/services">Services</Link>
-        <button>Langage</button>
+        <button>Language</button>
         {loggedIn ? (
           <button onClick={logout}>Logout</button>
         ) : (

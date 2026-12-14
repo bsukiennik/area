@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import Header from '../components/header.tsx'
+import WebhookCreator from '../components/webhookCreator.tsx'
 import { API_URL, getToken } from '../auth.ts'
 
 type Service = {
@@ -100,12 +101,13 @@ function Services() {
           <div className="service" key={service.id}>
             <span>{service.name}</span>
             {service.name === 'GitHub' ? (
-              <>
+              <div className="service-actions">
                 <button type="button" onClick={connectGitHub} disabled={connecting}>
                   {connecting ? 'Connecting…' : githubLogin ? 'Connected' : 'Connect'}
                 </button>
                 <span>{githubLogin}</span>
-              </>
+                <WebhookCreator githubLogin={githubLogin} />
+              </div>
             ) : (
               <button type="button" disabled>Connect</button>
             )}
