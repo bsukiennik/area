@@ -1,105 +1,88 @@
 # API Endpoints
 
-The AREA project being a Web project, multiple API endpoints are to be implemented.
+The backend serves an OpenAPI description and a browsable Swagger UI at `/swagger/*any`
+(`/swagger/index.html`). **The generated document in `application/backend/src/docs/` is authoritative for
+the routes that exist.** This page separates what is implemented at Milestone 2 from what is still
+planned, so that a planned route is never mistaken for a working one.
 
-## Documentation
+Legend: **Implemented** = registered in `application/backend/src/main.go`; **Planned** = intended for a
+later milestone and not yet registered.
 
-A swagger endpoint will be defined on the following route: `/swagger/*any`, *any representing anything. The route will automaticaly redirect to `/swagger/index.html`.
+## Implemented routes
 
-## Authentication
+| Method | Path | Authentication | Purpose |
+|---|---|---|---|
+| `POST` | `/register` | none | Create a local account, return a JWT |
+| `POST` | `/login` | none | Authenticate, return a JWT |
+| `GET` | `/health` | none | Bounded dependency health report (`database` only at MVP) |
+| `GET` | `/swagger/*any` | none | Swagger UI / OpenAPI JSON |
+| `GET` | `/services` | Bearer JWT | List available services |
+| `GET` | `/services/connections` | Bearer JWT | List the current user's service connections |
+| `GET` | `/node-catalog` | Bearer JWT | List actions, conditions and reactions with their service |
+| `GET` | `/workflows` | Bearer JWT | List workflows owned by the current user |
+| `POST` | `/workflows` | Bearer JWT | Create a workflow from a validated node/edge graph |
+| `GET` | `/providers/oauth/github` | Bearer JWT | Start GitHub OAuth; returns the authorization URL |
+| `GET` | `/providers/oauth/github/callback` | OAuth `state` in cookie session | Exchange code, store connection, redirect to frontend `/services` |
+| `GET` | `/users/me` | Bearer JWT | Return the authenticated user's profile |
+| `POST` | `/services/github/webhooks` | Bearer JWT | Create a GitHub repository webhook |
+| `POST` | `/services/:service/webhooks` | Bearer JWT | Create a webhook for any registered service |
+| `POST` | `/webhooks/github` | `X-Hub-Signature-256` | Receive a GitHub delivery; acknowledge with `202` |
+| `POST` | `/webhooks/:service` | service-specific signature | Generic delivery receiver for registered services |
 
-Authentication is a requirement of this project.
-The following routes will be implemented:
-- `/register` -> POST register a user
-- `/register/confirm` -> POST confirm a user account (email confirmation ?)
-- `/login` -> POST login as user
-- `/login/oidc` -> GET start OIDC login
-- `/login/oidc/callback` -> GET complete OIDC login
-- `/logout` -> POST logout
+Protected routes use `guard.JwtGuard()`: `Authorization: Bearer <jwt>`. Webhook receiver routes do **not**
+use an AREA JWT because external providers cannot provide one; they are authenticated by signature.
 
-The ENG-ADMIN option is taken here, so the following routes will also be implemented:
-- `/register/admin` -> POST register an admin
-- `/login/admin` -> POST login as admin
-- `/admin` -> GET administration area
-- `/admin/users` -> GET inspect users
-- `/admin/users/:id` -> PATCH disable a user
-- `/admin/services` -> GET inspect services
-- `/admin/services/:id` -> PATCH disable a service
-- `/admin/audit` -> GET list administrative audit records
+Regenerate the served documentation with:
 
-## Users
+```bash
+cd application/backend/src
+go run github.com/swaggo/swag/cmd/swag@v1.16.6 init --parseDependency --parseInternal
+```
 
-User related routes will be implemented:
-- `/users/me` -> GET your profile
-- `/users/me` -> PATCH modify your profile
-- `/users` -> GET all users
-- `/users/:id` -> GET a specific user
-- `/users/:id` -> DELETE a user
+## Planned routes (not implemented at MVP)
 
-## Services
+These were part of the original API sketch. They are kept for traceability and are not in Swagger.
 
-Users will connect to external services. The following routes will be implemented:
-- `/services` -> GET all services
-- `/services/:id` -> GET specific service
-- `/services/connections` -> GET all user services' connections
-- `/services/:id/connect` -> POST connect to a service
-- `/services/connections/:id` -> DELETE disconnect from a service
-- `/services/:id/actions` -> GET available services Actions
+### Authentication and users
 
-## Node catalog
+- `/register/confirm` → POST confirm an account (email confirmation was never decided)
+- `/logout` → POST logout
+- `/login/oidc`, `/login/oidc/callback` → OIDC login (issue #52)
+- `PATCH /users/me` → update the current profile (`GET /users/me` is implemented, see above)
+- `/users` → GET all users; `/users/:id` → GET/DELETE a user
 
-The workflow editor builds its node menus from the database:
+### Administration (`ENG-ADMIN`)
 
-- `/node-catalog` -> GET actions, conditions and reactions with their service
+- `/register/admin`, `/login/admin` → POST
+- `/admin`, `/admin/users`, `/admin/users/:id`, `/admin/services`, `/admin/services/:id`, `/admin/audit`
 
-## Webhooks
+### Services
 
-Webhooks are necessary in this project. The following route will be implemented:
-- `/webhooks/:service_id` -> POST receive a service event = Action
+- `/services/:id` → GET a specific service
+- `/services/:id/connect` → POST connect to a service (GitHub is currently at
+  `/providers/oauth/github`)
+- `/services/connections/:id` → DELETE disconnect
+- `/services/:id/actions` → GET actions for a service (see `/node-catalog` instead)
+- `/services/:id/connect/callback` → GET generic OAuth callback
 
-## Workflows
+### Workflows
 
-Users will subscribe to workflows, the following routes will be implemented:
-- `/workflows` -> GET all workflows
-- `/workflows` -> POST create a workflow
-- `/workflows/:id` -> GET specific workflow
-- `/workflows/:id` -> PATCH a workflow
-- `/workflows/:id` -> DELETE a workflow
-- `/workflows/:id/enable` -> POST enable a workflow
-- `/workflows/:id/disable` -> POST disable a workflow
-- `/workflows/:id/executions` -> GET history of specific workflow executions
+- `/workflows/:id` → GET/PATCH/DELETE
+- `/workflows/:id/enable`, `/workflows/:id/disable` → POST
+- `/workflows/:id/executions` → GET execution history
+- `/workflows/:id/nodes` → GET/PATCH node representation
+- `/workflows/triggers`, `/workflows/reactions`, `/workflows/conditions` and their `:id` routes
 
-These two routes are here in case we want to represent the workflows as nodes instead of specifying their types as triggers, conditions and reactions.
-- `/workflows/:id/nodes` -> GET nodes of a workflow
-- `/workflows/:id/nodes` -> PATCH nodes of a workflow
+These would replace the current single-row workflow model with a general node graph. See
+`docs/architecture/overview.md` §5.5 for the implemented model.
 
-### Triggers
+### Webhooks
 
-Triggers are at the root of a workflow. The following routes will be implemented:
-- `/workflows/triggers` -> GET all triggers
-- `/workflows/triggers` -> POST create a trigger
-- `/workflows/triggers/:id` -> GET a specific trigger
-- `/workflows/triggers/:id` -> PATCH a specific trigger
-- `/workflows/triggers/:id` -> DELETE a specific trigger
+- `/webhooks/:service_id` was the original sketch; the implemented generic receiver is
+  `/webhooks/:service` (service **name**, e.g. `GitHub`), with `/webhooks/github` kept as the legacy route.
 
-### Reactions
+## Related documentation
 
-Reactions are executed at the end of a workflow. The following routes will be implemented:
-- `/workflows/reactions` -> GET all reactions
-- `/workflows/reactions` -> POST create a reaction
-- `/workflows/reactions/:id` -> GET a specific reaction
-- `/workflows/reactions/:id` -> PATCH a specific reaction
-- `/workflows/reactions/:id` -> DELETE a specific reaction
-
-### Conditions
-
-Conditions are what stops or authorizes a workflow to reach a reaction. They are optional. The following routes will be implemented:
-- `/workflows/conditions` -> GET all conditions
-- `/workflows/conditions` -> POST create a condition
-- `/workflows/conditions/:id` -> GET a specific condition
-- `/workflows/conditions/:id` -> PATCH a specific condition
-- `/workflows/conditions/:id` -> DELETE a specific condition
-
-## OAuth
-
-- `/services/:id/connect/callback` -> GET complete service OAuth connection
+- `docs/architecture/overview.md` — runtime flows and component view
+- `docs/database.md` — actual schema
+- `docs/github-webhooks.md` — webhook setup, OAuth scopes and extension guide

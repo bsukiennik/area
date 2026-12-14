@@ -52,11 +52,14 @@ go to the new URL.
 
 ## OAuth permissions
 
-The OAuth authorization request asks for `read:user` and `write:repo_hook`.
-Users who connected GitHub before these scopes were requested must **reconnect /
-reauthorize** their GitHub account, otherwise webhook creation is rejected with
-`403`. GitHub OAuth Apps do not provide refresh tokens; an expired or revoked
-token also requires reauthorization.
+The OAuth authorization request asks for `read:user`, `write:repo_hook` and `repo`
+(the last one is needed by the `Approve pull request` reaction). Users who
+connected GitHub before these scopes were requested must **reconnect / reauthorize**
+their GitHub account: webhook creation can be rejected with
+`403 Must have admin rights to Repository`, and existing connections may need
+their webhook subscriptions rebound to the new connection id. GitHub OAuth Apps
+do not provide refresh tokens; an expired or revoked token also requires
+reauthorization.
 
 ## Endpoints
 

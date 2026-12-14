@@ -25,3 +25,16 @@ docker compose up --build
 - PostgreSQL: localhost:5432
 
 To clear everything: `docker compose down -v`
+
+## Tests
+
+From `application/backend/src` (cgo is required by the SQLite test driver):
+
+```bash
+CGO_ENABLED=1 go build ./...
+CGO_ENABLED=1 go vet ./...
+CGO_ENABLED=1 go test ./...
+```
+
+The same commands run in CI on every push and pull request. Testing policy, coverage and
+known limits are documented in [docs/testing-policy.md](docs/testing-policy.md).
