@@ -289,7 +289,7 @@ still a TCP port check, so a database failure does **not** mark the backend cont
 | Error handling | Typed `ServiceError` maps expected failures to HTTP status without leaking tokens; some other handlers still return `err.Error()` on 500 |
 | Reliability | Bounded in-memory queue, in-memory de-duplication, no retry/dead-letter, no execution history |
 | Observability | Gin request logs, worker log lines, `/health`, Docker healthchecks |
-| Testing | Unit tests for auth, contracts, seed, catalog resolution, matching, dispatcher, receivers, creator, reactions and routes; `go vet` in CI |
+| Testing | Unit tests for auth, contracts, seed, catalog resolution, matching, dispatcher, receivers, creator, reactions and routes; `go vet` in CI. Rules, coverage and limits: `docs/testing-policy.md` |
 
 ## 7. Architecture decisions and constraints
 
@@ -336,3 +336,4 @@ still a TCP port check, so a database failure does **not** mark the backend cont
 - API: generated Swagger (`application/backend/src/docs/`), `docs/endpoints.md`
 - Schema: `application/database/init/001_init.sql`, `docs/database.md`
 - Webhook setup and extension guide: `docs/github-webhooks.md`
+- Testing policy and coverage: `docs/testing-policy.md`
