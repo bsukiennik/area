@@ -97,7 +97,7 @@ Create a kubernetes deployement script for our app.
 ### ENG-ADR - Architecture decision records
 Create documentation that records all architectural decisions and when each one was made.
 
-**2 difficulty points**
+**1 difficulty points**
 
 ---
-### All these features take us to a grand total of 12 difficulty points
+### All these features take us to a grand total of 11 difficulty points
