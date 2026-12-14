@@ -303,8 +303,6 @@ still a TCP port check, so a database failure does **not** mark the backend cont
 | Owner-scoped workflows | A connection belongs to one user; matcher filters on `owner_id` | One user's event cannot trigger another user's workflow |
 | GitHub-first MVP | Only service with OAuth credentials and webhook support implemented | Final-product breadth (5 services, OIDC, etc.) is deferred |
 
-See `docs/change-analysis.md` for the evidence and cost behind these decisions.
-
 ## 8. Extension points
 
 - **New external service:** implement `contracts.Receiver`, `contracts.Creator` and, if needed,
@@ -338,5 +336,3 @@ See `docs/change-analysis.md` for the evidence and cost behind these decisions.
 - API: generated Swagger (`application/backend/src/docs/`), `docs/endpoints.md`
 - Schema: `application/database/init/001_init.sql`, `docs/database.md`
 - Webhook setup and extension guide: `docs/github-webhooks.md`
-- Implementation inventory: `webhooks_imp.md`, `summup.md`
-- Plan and decisions: `docs/plan.md`, `docs/change-analysis.md`
