@@ -21,7 +21,7 @@ In our case we must deliver:
 
 ## Services
 
-### Gihub
+### Github
 
 Github will use OAuth2
 
