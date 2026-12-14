@@ -118,7 +118,8 @@ func main() {
 
 	connections := providers.GitHubConnections{}
 	reactionRegistry := webhooks.ReactionRegistry{
-		githubreactions.AddCommentName: githubreactions.NewAddComment(githubClient),
+		githubreactions.AddCommentName:         githubreactions.NewAddComment(githubClient),
+		githubreactions.ApprovePullRequestName: githubreactions.NewApprovePullRequest(githubClient),
 	}
 	webhookWorker := webhooks.NewWorker(db, connections, workflows.MatchForEvent, reactionRegistry)
 	dispatcherCtx, stopDispatcher := context.WithCancel(context.Background())

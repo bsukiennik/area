@@ -89,6 +89,11 @@ type createCommentRequest struct {
 	Body string `json:"body"`
 }
 
+type createReviewRequest struct {
+	Event string `json:"event"`
+	Body  string `json:"body,omitempty"`
+}
+
 // GetRepository validates that the repository exists and returns its stable
 // id and full name. Repository identity is never taken from the client.
 func (c *Client) GetRepository(ctx context.Context, token, owner, repo string) (*Repository, error) {
@@ -147,6 +152,20 @@ func (c *Client) CreateIssueComment(ctx context.Context, token, owner, repo stri
 	}
 	path := fmt.Sprintf("/repos/%s/%s/issues/%d/comments", url.PathEscape(owner), url.PathEscape(repo), number)
 	req, err := c.newRequest(ctx, http.MethodPost, path, token, createCommentRequest{Body: body})
+	if err != nil {
+		return err
+	}
+	return c.do(req, token, nil)
+}
+
+// ApprovePullRequest submits an APPROVE review on a pull request using the
+// user's OAuth token.
+func (c *Client) ApprovePullRequest(ctx context.Context, token, owner, repo string, number int) error {
+	if number <= 0 {
+		return errors.New("invalid pull request number")
+	}
+	path := fmt.Sprintf("/repos/%s/%s/pulls/%d/reviews", url.PathEscape(owner), url.PathEscape(repo), number)
+	req, err := c.newRequest(ctx, http.MethodPost, path, token, createReviewRequest{Event: "APPROVE"})
 	if err != nil {
 		return err
 	}

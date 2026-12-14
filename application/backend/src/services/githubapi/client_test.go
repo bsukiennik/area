@@ -190,6 +190,38 @@ func TestCreateIssueComment(t *testing.T) {
 	}
 }
 
+func TestApprovePullRequest(t *testing.T) {
+	var received createReviewRequest
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/repos/alice/repo/pulls/42/reviews" {
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+		}
+		if got := r.Header.Get("Authorization"); got != "Bearer "+testToken {
+			t.Errorf("authorization = %q", got)
+		}
+		if got := r.Header.Get("X-GitHub-Api-Version"); got != "2022-11-28" {
+			t.Errorf("api version = %q", got)
+		}
+		if err := json.NewDecoder(r.Body).Decode(&received); err != nil {
+			t.Errorf("decode review: %v", err)
+		}
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"id":1}`))
+	}))
+	defer server.Close()
+
+	client := New(time.Second, server.URL, "")
+	if err := client.ApprovePullRequest(context.Background(), testToken, "alice", "repo", 42); err != nil {
+		t.Fatalf("ApprovePullRequest: %v", err)
+	}
+	if received.Event != "APPROVE" {
+		t.Errorf("review event = %q, want APPROVE", received.Event)
+	}
+	if err := client.ApprovePullRequest(context.Background(), testToken, "alice", "repo", 0); err == nil {
+		t.Fatal("expected an error for an invalid pull request number")
+	}
+}
+
 func TestNetworkError(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	server.Close()
