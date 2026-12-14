@@ -1,0 +1,73 @@
+# PostgreSQL: one instance (data is not replicated) with a persistent volume.
+# The init SQL is baked into the database image by application/database/Dockerfile
+# and runs on the first start of a fresh volume.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: area-db-data
+  labels:
+    app.kubernetes.io/name: area
+    app.kubernetes.io/part-of: area
+    app.kubernetes.io/component: database
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: area-db
+  labels:
+    app.kubernetes.io/name: area
+    app.kubernetes.io/part-of: area
+    app.kubernetes.io/component: database
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate # avoid two Postgres processes on the same ReadWriteOnce volume
+  selector:
+    matchLabels:
+      app: area-db
+  template:
+    metadata:
+      labels:
+        app: area-db
+        app.kubernetes.io/name: area
+        app.kubernetes.io/part-of: area
+        app.kubernetes.io/component: database
+    spec:
+      containers:
+        - name: postgres
+          image: area-database:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: postgres
+              containerPort: 5432
+          envFrom:
+            - configMapRef:
+                name: area-config
+            - secretRef:
+                name: area-secrets
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+          # Minimal probes: no application change and no SYS-HEALTH endpoint.
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            tcpSocket:
+              port: postgres
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 3
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: area-db-data

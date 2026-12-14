@@ -1,0 +1,30 @@
+# Non-sensitive configuration for the whole product.
+# Everything here is injected into containers as environment variables through
+# `envFrom` in the Deployments. Nothing is baked into an image or a container file.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: area-config
+  labels:
+    app.kubernetes.io/name: area
+    app.kubernetes.io/part-of: area
+    app.kubernetes.io/component: config
+data:
+  # Server listening port (must match the backend containerPort / probes).
+  PORT: "8080"
+
+  # Origin allowed by the backend CORS middleware. The browser sends this value
+  # as the Origin header when the web client is reached through the Ingress.
+  FRONTEND_ORIGIN: "http://area.local"
+
+  # The web client calls the API on the same origin via the /api Ingress path.
+  VITE_API_URL: "/api"
+
+  # Public URLs exposed through the Ingress entry point.
+  GITHUB_REDIRECT_URL: "http://area.local/api/providers/oauth/github/callback"
+  GITHUB_WEBHOOK_URL: "http://area.local/api/webhooks/github"
+  GITHUB_API_URL: "https://api.github.com"
+
+  # Non-secret database identifiers (the password lives in area-secrets).
+  POSTGRES_USER: "area"
+  POSTGRES_DB: "area"

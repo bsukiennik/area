@@ -1,0 +1,50 @@
+# Stable in-cluster DNS names. Only ready pods are in each Service's endpoints.
+# DATABASE_URL in area-secrets points at "db", so the database Service name is
+# intentionally short and must stay in sync with that connection string.
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+  labels:
+    app.kubernetes.io/name: area
+    app.kubernetes.io/part-of: area
+    app.kubernetes.io/component: database
+spec:
+  selector:
+    app: area-db
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  labels:
+    app.kubernetes.io/name: area
+    app.kubernetes.io/part-of: area
+    app.kubernetes.io/component: backend
+spec:
+  selector:
+    app: area-backend
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  labels:
+    app.kubernetes.io/name: area
+    app.kubernetes.io/part-of: area
+    app.kubernetes.io/component: frontend
+spec:
+  selector:
+    app: area-frontend
+  ports:
+    - name: http
+      port: 5173
+      targetPort: http

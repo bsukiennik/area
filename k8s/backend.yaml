@@ -1,0 +1,83 @@
+# Application server: multiple interchangeable replicas behind one Service.
+# Losing any single pod must not interrupt the API, so:
+#   * replicas >= 2 (3 here),
+#   * rolling updates keep at most one pod unavailable,
+#   * readiness probes keep unready pods out of the Service endpoints,
+#   * JWT/session secrets come from the shared Secret, never from a pod file.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: area-backend
+  labels:
+    app.kubernetes.io/name: area
+    app.kubernetes.io/part-of: area
+    app.kubernetes.io/component: backend
+spec:
+  replicas: 3
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: area-backend
+  template:
+    metadata:
+      labels:
+        app: area-backend
+        app.kubernetes.io/name: area
+        app.kubernetes.io/part-of: area
+        app.kubernetes.io/component: backend
+    spec:
+      terminationGracePeriodSeconds: 20
+      initContainers:
+        # The server calls log.Fatal if the database is not reachable yet.
+        # Wait for the Service DNS name before starting the real process.
+        - name: wait-for-db
+          image: area-backend:latest
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - 'until nc -z db 5432; do echo "waiting for db"; sleep 2; done'
+      containers:
+        - name: backend
+          image: area-backend:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: area-config
+            - secretRef:
+                name: area-secrets
+          # Minimal TCP probes: they exercise the listening socket only, so they
+          # need no /health route and no SYS-HEALTH feature.
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 60 # `go run .` compiles on first start
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi

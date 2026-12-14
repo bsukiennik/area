@@ -1,0 +1,51 @@
+# Single entry point for the whole product: http://area.local
+#
+# Two Ingress objects share the host because the rewrite annotation is scoped to
+# an entire Ingress. Keeping the API rule separate means the web client's asset
+# paths are passed through untouched while /api/... is stripped before proxying
+# to the backend (which has no /api prefix in its routes).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: area-ingress-api
+  labels:
+    app.kubernetes.io/name: area
+    app.kubernetes.io/part-of: area
+    app.kubernetes.io/component: entrypoint
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /$2
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: area.local
+      http:
+        paths:
+          - path: /api(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: area-ingress-web
+  labels:
+    app.kubernetes.io/name: area
+    app.kubernetes.io/part-of: area
+    app.kubernetes.io/component: entrypoint
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: area.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 5173
