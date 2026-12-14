@@ -25,37 +25,37 @@ In our case we must deliver:
 
 Github will use OAuth2
 
+Examples:
 Action: The creation of a new pull request
-
 Reaction: The approval of a pull request
 
 ### Discord
 
 Discord will use OAuth2
 
+Examples:
 Action: reception of a message
-
 Reaction: send a message
 
 ### Google
 
 Google will use OAth2
 
+Examples:
 Action: reception of a mail
-
 Reaction: new event in the google calendar
 
 ### OpenWeatherMap
 
+Examples:
 Action: bad weather
-
 Reaction: export data
 
 <!-- TODO verify this -->
 ### LibreTranslate
 
+Examples:
 Action: new word added
-
 Reaction: return a translation
 
 ## Selected Additional Features
