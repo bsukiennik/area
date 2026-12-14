@@ -1,6 +1,6 @@
-# ADDITIONAL FEATURES
+# FEATURES
 
-This document presents our selection of additional features to implement in the AREA
+This document presents our selection of features to implement in the AREA.
 
 > **M**: The number of members in your group. <br>
 > **S**: The total number of server services available to both clients. <br>
@@ -19,16 +19,48 @@ In our case we must deliver:
 - At least 10 actions and 10 reactions
 - At least 8 difficulty points
 
-## OAuth2 related service
+## Services
 
-To complete the number of OAuth2 authorization requiered we plan to implement services such as:
-- Gihub
-- Discord
-- Google
+### Github
 
-## Selected Features
+Github will use OAuth2
 
-#### All features chosen here are more described in the [subject](../subject/area-additional_features.pdf).
+Examples:
+Action: The creation of a new pull request
+Reaction: The approval of a pull request
+
+### Discord
+
+Discord will use OAuth2
+
+Examples:
+Action: reception of a message
+Reaction: send a message
+
+### Google
+
+Google will use OAth2
+
+Examples:
+Action: reception of a mail
+Reaction: new event in the google calendar
+
+### OpenWeatherMap
+
+Examples:
+Action: bad weather
+Reaction: export data
+
+<!-- TODO verify this -->
+### LibreTranslate
+
+Examples:
+Action: new word added
+Reaction: return a translation
+
+## Selected Additional Features
+
+All features chosen here are more described in the [subject](../subject/area-additional_features.pdf).
 
 ### SYS-RELEASE - Release automation
 Create a github release at each commit on main, everything automated.
@@ -65,7 +97,19 @@ Create a kubernetes deployement script for our app.
 ### ENG-ADR - Architecture decision records
 Create documentation that records all architectural decisions and when each one was made.
 
-**2 difficulty points**
+**1 difficulty point**
 
 ---
-### All these features take us to a grand total of 12 difficulty points
+### All these features take us to a grand total of 11 difficulty points
+
+## Status at Milestone 2
+
+| Feature | Points | Owner | Status | Note |
+|---|---|---|---|---|
+| `SYS-RELEASE` | 2 | Alexandre | Started | No release automation yet |
+| `SYS-HEALTH` | 1 | Sacha | Partial | `GET /health` checks the database only, in under 500 ms; auth providers and hook worker not checked |
+| `ENG-ADMIN` | 2 | Sacha | Not started | No admin routes or role-gated area |
+| `SEC-AUTH` | 2 | Sacha, Bastien | Partial | bcrypt, JWT and OAuth exist; no reproducible security-evidence package |
+| `SYS-K8S` | 3 | Bastien | Started | No Kubernetes manifests |
+| `ENG-ADR` | 1 | all | Partial | Comparisons, architectural questions and architecture overview exist; formal dated ADRs and change analysis pending |
+
