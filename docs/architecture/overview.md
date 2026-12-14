@@ -23,7 +23,7 @@ flowchart LR
     WebUser["Web user"] --> Web["React / Vite client<br/>localhost:5173"]
     MobileUser["Mobile user"] --> Mobile["React Native client"]
     Web -->|"HTTP JSON + Bearer JWT"| API
-    Mobile -->|"HTTP JSON + Bearer JWT"| API
+    Mobile -->|"HTTP JSON"| API
     API["Go / Gin API<br/>localhost:8080"] --> PG[("PostgreSQL 16")]
     API -->|"OAuth 2.0 + REST"| GH["GitHub"]
     GH -->|"signed webhook POST<br/>/webhooks/github"| API
