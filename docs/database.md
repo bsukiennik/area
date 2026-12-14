@@ -1,88 +1,105 @@
 # Database
 
-This project has to handle data in the backend and communicate it in the frontend. A database schema is needed.
-
-Since we do not know everything we need yet, this document is temporary and is here to help.
-
-The document present each fileds of teh database.
+This document describes the schema that is actually created by
+`application/database/init/001_init.sql`. The script runs on the **first start of a fresh PostgreSQL
+volume**; there is no migration tool at MVP, so later schema changes require a rebuilt volume or a manual
+migration. For the component view and relationships, see `docs/architecture/overview.md` §4.
 
 ## Users
 
-- id
-- email
-- username
-- password (hashed)
-- role (user - admin)
-- active
-- created_at
-- updated_at
+`users`
 
-## Services
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `BIGINT` identity | primary key |
+| `email` | `VARCHAR(255)` | unique, not null |
+| `password_hash` | `VARCHAR(255)` | bcrypt hash, not null |
+| `active` | `BOOLEAN` | default `true` |
+| `role` | `VARCHAR(20)` | `user` or `admin`; default `user` |
+| `created_at`, `updated_at` | `TIMESTAMPTZ` | default `CURRENT_TIMESTAMP`; `updated_at` maintained by trigger |
 
-- id
-- name
+## Services and connections
 
-<!-- ## Services connections
+`services`
 
-- id
-- user_id
-- service_id
-- external_account_id
-- account_name
-- access_token
-- refresh_token
-- expires_at
-- created_at
-- updated_at -->
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `BIGINT` identity | primary key |
+| `name` | `VARCHAR(255)` | unique, not null; only `GitHub` is seeded at MVP |
 
-## Actions
+`service_connections` — an OAuth connection between one user and one service.
 
-- id
-- created_at
-- updated_at
-- name (unique per service)
-- description
-- service_id
-<!-- - parameters (ex: service, event, config) -->
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `BIGINT` identity | primary key |
+| `user_id` | `BIGINT` | FK → `users(id)`, `ON DELETE CASCADE` |
+| `service_id` | `BIGINT` | FK → `services(id)`, `ON DELETE CASCADE` |
+| `external_account_id` | `VARCHAR(255)` | account id at the provider |
+| `account_name` | `VARCHAR(255)` | display name / GitHub login |
+| `access_token` | `TEXT` | OAuth access token (stored in plaintext) |
+| `token_expires_at` | `TIMESTAMPTZ` | nullable expiry |
+| `created_at`, `updated_at` | `TIMESTAMPTZ` | `updated_at` maintained by trigger |
 
-## Conditions
+`webhook_subscriptions` — an AREA-managed hook on one repository for one connection.
 
-- id
-- created_at
-- updated_at
-- name (unique per service)
-- description
-- service_id
-<!-- - parameters (holding condition) -->
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `BIGINT` identity | primary key |
+| `service_connection_id` | `BIGINT` | FK → `service_connections(id)`, `ON DELETE CASCADE` |
+| `repository_id` | `BIGINT` | external repository id |
+| `repository_name` | `VARCHAR(255)` | e.g. `owner/repo` |
+| `webhook_id` | `BIGINT` | hook id returned by the provider |
+| `created_at`, `updated_at` | `TIMESTAMPTZ` | `updated_at` maintained by trigger |
 
-## Reactions
+Constraint: unique `(service_connection_id, repository_id)` — at most one hook per repository per
+connection. No credentials are stored here: the access token lives in `service_connections`, and the
+webhook secret comes from the environment.
 
-- id
-- created_at
-- updated_at
-- name (unique per service)
-- description
-- service_id
-<!-- - parameters (ex: ) -->
+## Node catalog
+
+Three structurally identical tables: `actions`, `conditions`, `reactions`.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `BIGINT` identity | primary key |
+| `created_at`, `updated_at` | `TIMESTAMPTZ` | `updated_at` maintained by trigger |
+| `name` | `VARCHAR(20)` | unique per service |
+| `description` | `VARCHAR(255)` | nullable |
+| `service_id` | `BIGINT` | FK → `services(id)`, `ON DELETE CASCADE` |
+
+Seeded GitHub rows: action `On pull request`; condition `Branch is main`; reactions `Add comment` and
+`Approve pull request`.
 
 ## Workflows
 
-- id
-- created_at
-- updated_at
-- owner_id
-- name
-- description
-- action
-- condition (optional, no condition -> reaction_true)
-- reaction_true 
-- reaction_false
+`workflows`
 
-<!-- ## Workflow execution
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `BIGINT` identity | primary key |
+| `created_at`, `updated_at` | `TIMESTAMPTZ` | `updated_at` maintained by trigger |
+| `owner_id` | `BIGINT` | FK → `users(id)`, `ON DELETE CASCADE` |
+| `name` | `VARCHAR(20)` | workflow name |
+| `description` | `VARCHAR(255)` | nullable |
+| `action_id` | `BIGINT` | FK → `actions(id)`, `ON DELETE CASCADE` (trigger) |
+| `condition_id` | `BIGINT`, nullable | FK → `conditions(id)`, `ON DELETE CASCADE` |
+| `reaction_true_id` | `BIGINT`, nullable | FK → `reactions(id)`, `ON DELETE CASCADE` |
+| `reaction_false_id` | `BIGINT`, nullable | FK → `reactions(id)`, `ON DELETE CASCADE` |
 
-- id
-- workflow_id
-- status
-- started_at
-- finished_at
-- error_message? (optional if no error) -->
+Check constraint — exactly two valid shapes:
+
+- `condition_id IS NULL`: `reaction_true_id` required and `reaction_false_id` must be null;
+- `condition_id IS NOT NULL`: at least one of the two reactions required.
+
+## Triggers and omitted tables
+
+`set_updated_at()` is a PL/pgSQL function attached as a `BEFORE UPDATE` trigger to every table above.
+
+There is **no** workflow-execution history table, and `refresh_tokens` is present only as commented-out
+SQL. At MVP, hook de-duplication and execution state are in memory, not persisted (see
+`docs/architecture/overview.md` §5.4 and `docs/change-analysis.md` CH-11).
+
+## Relationship to the API
+
+Routes that read or write these tables are listed in `docs/endpoints.md`; the authoritative list of
+implemented routes is the served Swagger document (`application/backend/src/docs/`).
