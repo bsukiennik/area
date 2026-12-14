@@ -8,6 +8,7 @@ import (
 
 	"main.go/auth"
 	"main.go/guard"
+	"main.go/health"
 	"main.go/nodecatalog"
 	"main.go/seed"
 	"main.go/services"
@@ -154,6 +155,7 @@ func serveSwagger(c *gin.Context) {
 func registerRoutes(router *gin.Engine, db *gorm.DB, webhook webhookSetup) {
 	router.POST("/register", auth.Register(db))
 	router.POST("/login", auth.Login(db))
+	router.GET("/health", health.Handler(db))
 	router.GET("/swagger/*any", serveSwagger)
 
 	router.GET("/services", guard.JwtGuard(), services.GetServices(db))
