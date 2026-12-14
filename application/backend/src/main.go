@@ -72,13 +72,14 @@ func corsMiddleware() gin.HandlerFunc {
 	}
 }
 
-func main() {
+func loadEnvironment() {
 	if err := godotenv.Load(".env"); err != nil {
 		log.Println("No .env file found, using environment variables")
 	}
+}
 
+func setupDatabase() *gorm.DB {
 	db, err := connectDB()
-
 	if err != nil {
 		log.Fatal("Unable to connect to database: ", err)
 	}
@@ -86,7 +87,10 @@ func main() {
 	if err := seed.Seed(db); err != nil {
 		log.Fatal("Unable to seed database: ", err)
 	}
+	return db
+}
 
+func newRouter() *gin.Engine {
 	router := gin.Default()
 	store := cookie.NewStore([]byte(os.Getenv("SESSION_SECRET")))
 
@@ -100,9 +104,19 @@ func main() {
 
 	router.Use(sessions.Sessions("area_session", store))
 	router.Use(corsMiddleware())
+	return router
+}
 
-	// Modules are composed here. The webhooks core is service-agnostic; each
-	// external service supplies a receiver and a creator adapter.
+type webhookSetup struct {
+	service  *webhooks.Service
+	registry *webhooks.Registry
+	worker   *webhooks.Worker
+	cancel   context.CancelFunc
+}
+
+// setupWebhooks composes the service-agnostic webhook core with the GitHub
+// adapter and starts the background worker.
+func setupWebhooks(db *gorm.DB) webhookSetup {
 	githubConfig, err := githubadapter.LoadConfig()
 	if err != nil {
 		// The rest of the API must keep working when webhooks are not configured.
@@ -121,22 +135,27 @@ func main() {
 		githubreactions.AddCommentName:         githubreactions.NewAddComment(githubClient),
 		githubreactions.ApprovePullRequestName: githubreactions.NewApprovePullRequest(githubClient),
 	}
-	webhookWorker := webhooks.NewWorker(db, connections, workflows.MatchForEvent, reactionRegistry)
-	dispatcherCtx, stopDispatcher := context.WithCancel(context.Background())
-	defer stopDispatcher()
-	go webhookWorker.Start(dispatcherCtx)
+	worker := webhooks.NewWorker(db, connections, workflows.MatchForEvent, reactionRegistry)
+	ctx, cancel := context.WithCancel(context.Background())
+	go worker.Start(ctx)
 
-	webhookService := webhooks.NewService(db, registry, connections)
+	service := webhooks.NewService(db, registry, connections)
+	return webhookSetup{service: service, registry: registry, worker: worker, cancel: cancel}
+}
 
+func serveSwagger(c *gin.Context) {
+	if c.Param("any") == "/" {
+		c.Redirect(http.StatusFound, "/swagger/index.html")
+		return
+	}
+	ginSwagger.WrapHandler(swaggerFiles.Handler)(c)
+}
+
+func registerRoutes(router *gin.Engine, db *gorm.DB, webhook webhookSetup) {
 	router.POST("/register", auth.Register(db))
 	router.POST("/login", auth.Login(db))
-	router.GET("/swagger/*any", func(c *gin.Context) {
-		if c.Param("any") == "/" {
-			c.Redirect(http.StatusFound, "/swagger/index.html")
-			return
-		}
-		ginSwagger.WrapHandler(swaggerFiles.Handler)(c)
-	})
+	router.GET("/swagger/*any", serveSwagger)
+
 	router.GET("/services", guard.JwtGuard(), services.GetServices(db))
 	router.GET("/services/connections", guard.JwtGuard(), providers.GetConnections(db))
 	router.GET("/node-catalog", guard.JwtGuard(), nodecatalog.GetNodeCatalog(db))
@@ -145,20 +164,32 @@ func main() {
 	router.GET("/providers/oauth/github", guard.JwtGuard(), providers.ConnectOAuthGithub(db))
 	router.GET("/providers/oauth/github/callback", providers.GithubOAuthCallback(db))
 	router.GET("/users/me", guard.JwtGuard(), users.GetMe(db))
-	router.POST("/services/github/webhooks", guard.JwtGuard(), webhooks.CreateGithubWebhook(webhookService))
-	router.POST("/services/:service/webhooks", guard.JwtGuard(), webhooks.CreateWebhook(webhookService))
+
+	router.POST("/services/github/webhooks", guard.JwtGuard(), webhooks.CreateGithubWebhook(webhook.service))
+	router.POST("/services/:service/webhooks", guard.JwtGuard(), webhooks.CreateWebhook(webhook.service))
+
 	// External services cannot provide an AREA JWT: their deliveries are
 	// authenticated by the signature checked inside the receiver adapter.
-	router.POST("/webhooks/github", webhooks.GithubWebhookReceiver(registry, webhookWorker.Dispatcher(), "GitHub"))
-	router.POST("/webhooks/:service", webhooks.WebhookReceiver(registry, webhookWorker.Dispatcher(), ""))
+	router.POST("/webhooks/github", webhooks.GithubWebhookReceiver(webhook.registry, webhook.worker.Dispatcher(), "GitHub"))
+	router.POST("/webhooks/:service", webhooks.WebhookReceiver(webhook.registry, webhook.worker.Dispatcher(), ""))
+}
 
-	port := os.Getenv("PORT")
-	addr := ":" + port
-	rerr := router.Run(addr)
-	if rerr != nil {
-		log.Fatal("Unable to connect to port: ", rerr)
+func run(router *gin.Engine) {
+	addr := ":" + os.Getenv("PORT")
+	if err := router.Run(addr); err != nil {
+		log.Fatal("Unable to connect to port: ", err)
 	}
-
 	log.Println("Hello World!")
-	return
+}
+
+func main() {
+	loadEnvironment()
+	db := setupDatabase()
+	router := newRouter()
+
+	webhook := setupWebhooks(db)
+	defer webhook.cancel()
+
+	registerRoutes(router, db, webhook)
+	run(router)
 }
