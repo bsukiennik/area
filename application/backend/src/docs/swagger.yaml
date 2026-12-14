@@ -25,6 +25,15 @@ definitions:
     - email
     - password
     type: object
+  health.Report:
+    properties:
+      dependencies:
+        additionalProperties:
+          type: string
+        type: object
+      status:
+        type: string
+    type: object
   nodecatalog.NodeCatalog:
     properties:
       actions:
@@ -164,6 +173,24 @@ info:
   title: AREA Backend API
   version: "1.0"
 paths:
+  /health:
+    get:
+      description: Report the status of the application dependencies. No AREA authentication
+        is required.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/health.Report'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/health.Report'
+      summary: Health check
+      tags:
+      - health
   /login:
     post:
       consumes:
