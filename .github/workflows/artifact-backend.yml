@@ -1,0 +1,96 @@
+name: Artifact / backend image
+
+on:
+  workflow_call:
+    outputs:
+      image:
+        description: Published image repository
+        value: ${{ jobs.image.outputs.image }}
+      tag:
+        description: Commit tag applied to the image
+        value: ${{ jobs.image.outputs.tag }}
+      digest:
+        description: Published image digest
+        value: ${{ jobs.image.outputs.digest }}
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.meta.outputs.image }}
+      tag: ${{ steps.meta.outputs.tag }}
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compute image metadata
+        id: meta
+        run: |
+          set -euo pipefail
+          version=$(jq -r '.expo.version' application/mobile/app.json)
+          short="${GITHUB_SHA::7}"
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/area-backend"
+          {
+            echo "version=${version}"
+            echo "short=${short}"
+            echo "image=${image}"
+            echo "tag=sha-${short}"
+            echo "tags<<EOF"
+            echo "${image}:sha-${short}"
+            echo "${image}:${GITHUB_SHA}"
+            if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+              echo "${image}:${GITHUB_REF#refs/tags/}"
+            fi
+            if [[ "${GITHUB_REF}" == "refs/heads/main" ]]; then
+              echo "${image}:latest"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build and push image
+        id: push
+        uses: docker/build-push-action@v6
+        with:
+          context: application/backend
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: |
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          build-args: |
+            VERSION=${{ steps.meta.outputs.version }}
+            COMMIT=${{ github.sha }}
+            SHORT=${{ steps.meta.outputs.short }}
+          cache-from: type=gha,scope=area-backend
+          cache-to: type=gha,mode=max,scope=area-backend
+
+      - name: Save image reference
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          set -euo pipefail
+          {
+            echo "image=${{ steps.meta.outputs.image }}"
+            echo "tag=${{ steps.meta.outputs.tag }}"
+            echo "ref=${{ steps.meta.outputs.image }}@${DIGEST}"
+            echo "commit=${GITHUB_SHA}"
+            echo "version=${{ steps.meta.outputs.version }}"
+          } > backend-image.txt
+          cat backend-image.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backend-image
+          path: backend-image.txt

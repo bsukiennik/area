@@ -29,6 +29,22 @@ import (
 	"gorm.io/gorm"
 )
 
+var (
+	version     = "dev"
+	commit      = "unknown"
+	shortCommit = "unknown"
+)
+
+func versionHandler() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{
+			"version":      version,
+			"commit":       commit,
+			"short_commit": shortCommit,
+		})
+	}
+}
+
 func connectDB() (*gorm.DB, error) {
 	dbUrl := os.Getenv("DATABASE_URL")
 
@@ -105,6 +121,7 @@ func main() {
 		}
 		ginSwagger.WrapHandler(swaggerFiles.Handler)(c)
 	})
+	router.GET("/version", versionHandler())
 	router.GET("/services", guard.JwtGuard(), services.GetServices(db))
 	router.GET("/services/connections", guard.JwtGuard(), providers.GetConnections(db))
 	router.GET("/node-catalog", guard.JwtGuard(), nodecatalog.GetNodeCatalog(db))

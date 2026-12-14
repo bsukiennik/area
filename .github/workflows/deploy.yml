@@ -1,0 +1,106 @@
+name: Deploy
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Published release tag to deploy, e.g. v1.2.3
+        required: true
+        type: string
+
+concurrency:
+  group: deploy-local
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag }}
+      REGISTRY_OWNER: ${{ github.repository_owner }}
+      POSTGRES_USER: ${{ vars.POSTGRES_USER || 'area' }}
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD || 'area' }}
+      POSTGRES_DB: ${{ vars.POSTGRES_DB || 'area' }}
+      SESSION_SECRET: ${{ secrets.SESSION_SECRET || 'change-me-in-production' }}
+      JWT_SECRET: ${{ secrets.JWT_SECRET || secrets.SESSION_SECRET || 'change-me-in-production' }}
+      FRONTEND_ORIGIN: ${{ vars.FRONTEND_ORIGIN || 'http://localhost:5173' }}
+      GITHUB_ID: ${{ vars.GITHUB_ID || '' }}
+      GITHUB_SECRET: ${{ secrets.GITHUB_SECRET || '' }}
+      GITHUB_REDIRECT_URL: ${{ vars.GITHUB_REDIRECT_URL || 'http://localhost:8080/oauth/github/callback' }}
+      VERSION_URL: ${{ vars.VERSION_URL || 'http://127.0.0.1:8080/version' }}
+      FRONTEND_URL: ${{ vars.FRONTEND_URL || 'http://127.0.0.1:5173/' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Resolve previous release
+        id: previous
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mapfile -t tags < <(gh release list --limit 100 --json tagName --jq '.[].tagName')
+          previous=""
+          for i in "${!tags[@]}"; do
+            if [ "${tags[$i]}" = "$TAG" ] && [ $((i + 1)) -lt "${#tags[@]}" ]; then
+              previous="${tags[$i+1]}"
+              break
+            fi
+          done
+          echo "previous-tag=${previous}" >> "$GITHUB_OUTPUT"
+          echo "Previous release: ${previous:-none}"
+
+      - name: Prepare deployment files
+        run: |
+          set -euo pipefail
+          cp application/database/init/001_init.sql deploy/init.sql
+          {
+            echo "REGISTRY_OWNER=${REGISTRY_OWNER}"
+            echo "POSTGRES_USER=${POSTGRES_USER}"
+            echo "POSTGRES_PASSWORD=${POSTGRES_PASSWORD}"
+            echo "POSTGRES_DB=${POSTGRES_DB}"
+            echo "SESSION_SECRET=${SESSION_SECRET}"
+            echo "JWT_SECRET=${JWT_SECRET}"
+            echo "FRONTEND_ORIGIN=${FRONTEND_ORIGIN}"
+            echo "GITHUB_ID=${GITHUB_ID}"
+            echo "GITHUB_SECRET=${GITHUB_SECRET}"
+            echo "GITHUB_REDIRECT_URL=${GITHUB_REDIRECT_URL}"
+            echo "VERSION_URL=${VERSION_URL}"
+            echo "FRONTEND_URL=${FRONTEND_URL}"
+          } > deploy/.env
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Deploy and verify
+        env:
+          PREVIOUS_TAG: ${{ steps.previous.outputs.previous-tag }}
+        run: |
+          set +e
+          bash scripts/deploy.sh "$TAG" 2>&1 | tee deploy.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          {
+            echo "## Deployment: ${TAG}"
+            echo
+            echo "- Previous release: \`${PREVIOUS_TAG:-none}\`"
+            if [ "$rc" -eq 0 ]; then
+              echo "- Result: success"
+            else
+              echo "- Result: failed; automatic rollback attempted"
+            fi
+            echo
+            echo "<details><summary>Deployment log</summary>"
+            echo
+            echo '```'
+            cat deploy.log
+            echo '```'
+            echo '</details>'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
