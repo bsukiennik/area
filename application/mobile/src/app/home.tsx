@@ -23,7 +23,7 @@ export default function Home() {
   const [popupVisible, setPopupVisible] = useState(registered === '1');
   const [session] = useState(getSession);
   const [workflows, setWorkflows] = useState<Workflow[]>([]);
-  const [offIds, setOffIds] = useState<number[]>([]);
+  const [previewWorkflow, setPreviewWorkflow] = useState<Workflow | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,16 +43,16 @@ export default function Home() {
     }, [loadWorkflows]),
   );
 
-  function toggleWorkflow(id: number) {
-    setOffIds((current) =>
-      current.includes(id) ? current.filter((value) => value !== id) : [...current, id],
-    );
+  function closePreview() {
+    setPreviewWorkflow(null);
   }
 
   function handleLogout() {
     clearSession();
     router.replace('/');
   }
+
+  const previewDescription = previewWorkflow?.description?.trim();
 
   return (
     <SafeAreaView style={shared.screen}>
@@ -64,7 +64,10 @@ export default function Home() {
 
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>My workflows</Text>
+            <View style={styles.sectionHeaderText}>
+              <Text style={styles.sectionTitle}>My workflows</Text>
+              <Text style={styles.hint}>Tap the workflow to see more details.</Text>
+            </View>
             <TouchableOpacity
               hitSlop={8}
               disabled={loading}
@@ -86,24 +89,32 @@ export default function Home() {
             <Text style={styles.empty}>No workflows yet.</Text>
           ) : (
             workflows.map((workflow) => {
-              const active = !offIds.includes(workflow.id);
               return (
-                <View style={styles.row} key={workflow.id}>
-                  <View style={styles.info}>
-                    <Text style={styles.name}>{workflow.name}</Text>
+                <TouchableOpacity
+                  style={styles.row}
+                  key={workflow.id}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityLabel={`See details for ${workflow.name}`}
+                  onPress={() => setPreviewWorkflow(workflow)}
+                >
+                  <View style={styles.rowHeader}>
+                    <View style={styles.info}>
+                      <Text style={styles.name} numberOfLines={2}>
+                        {workflow.name}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      style={[styles.toggle, styles.toggleOff]}
+                      disabled
+                      accessibilityRole="button"
+                      accessibilityState={{ disabled: true }}
+                      accessibilityLabel="Workflow is off (not available yet)"
+                    >
+                      <Text style={[styles.toggleText, styles.toggleTextOff]}>Off</Text>
+                    </TouchableOpacity>
                   </View>
-                  <TouchableOpacity
-                    style={[styles.toggle, active ? styles.toggleOn : styles.toggleOff]}
-                    activeOpacity={0.8}
-                    accessibilityRole="button"
-                    accessibilityLabel={active ? 'Deactivate workflow' : 'Activate workflow'}
-                    onPress={() => toggleWorkflow(workflow.id)}
-                  >
-                    <Text style={[styles.toggleText, active ? styles.toggleTextOn : styles.toggleTextOff]}>
-                      {active ? 'On' : 'Off'}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
+                </TouchableOpacity>
               );
             })
           )}
@@ -113,6 +124,75 @@ export default function Home() {
           <Text style={shared.backText}>Log out</Text>
         </TouchableOpacity>
       </ScrollView>
+
+      <Modal
+        visible={previewWorkflow !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={closePreview}
+      >
+        <View style={shared.overlay}>
+          <TouchableOpacity
+            style={styles.backdrop}
+            activeOpacity={1}
+            accessibilityRole="button"
+            accessibilityLabel="Close preview"
+            onPress={closePreview}
+          />
+          <View style={[shared.popup, styles.previewPopup]}>
+            <View style={styles.previewHeader}>
+              <Text style={shared.popupTitle} numberOfLines={2}>
+                {previewWorkflow?.name ?? 'Workflow preview'}
+              </Text>
+              <TouchableOpacity
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Close preview"
+                onPress={closePreview}
+              >
+                <Text style={styles.closeIcon}>×</Text>
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={styles.descriptionScroll}>
+              <Text style={shared.popupMessage}>
+                {previewDescription
+                  ? previewDescription
+                  : 'No description provided for this workflow.'}
+              </Text>
+              <View style={styles.detailsList}>
+                <Text style={styles.detailsRow}>
+                  <Text style={styles.detailsLabel}>Trigger: </Text>
+                  {previewWorkflow?.trigger || 'Not set'}
+                </Text>
+                {previewWorkflow?.condition ? (
+                  <Text style={styles.detailsRow}>
+                    <Text style={styles.detailsLabel}>Condition: </Text>
+                    {previewWorkflow.condition}
+                  </Text>
+                ) : null}
+                <Text style={styles.detailsRow}>
+                  <Text style={styles.detailsLabel}>Reaction (true): </Text>
+                  {previewWorkflow?.reaction || 'Not set'}
+                </Text>
+                {previewWorkflow?.reaction_false ? (
+                  <Text style={styles.detailsRow}>
+                    <Text style={styles.detailsLabel}>Reaction (false): </Text>
+                    {previewWorkflow.reaction_false}
+                  </Text>
+                ) : null}
+              </View>
+            </ScrollView>
+            <TouchableOpacity
+              style={[shared.primaryButton, styles.previewCloseButton]}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              onPress={closePreview}
+            >
+              <Text style={shared.primaryButtonText}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       <Modal
         visible={popupVisible}
@@ -163,12 +243,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
     marginBottom: 4,
+  },
+  sectionHeaderText: {
+    gap: 4,
   },
   sectionTitle: {
     fontSize: 22,
     fontWeight: '700',
     color: colors.black,
+  },
+  hint: {
+    fontSize: 12,
+    color: colors.muted,
   },
   refresh: {
     fontSize: 14,
@@ -187,15 +275,18 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     gap: 12,
     paddingVertical: 12,
     paddingHorizontal: 16,
     borderWidth: 1,
     borderColor: colors.gray,
     borderRadius: 12,
+  },
+  rowHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
   },
   info: {
     flex: 1,
@@ -235,6 +326,43 @@ const styles = StyleSheet.create({
   },
   toggleTextOff: {
     color: colors.muted,
+  },
+  backdrop: {
+    ...StyleSheet.absoluteFill,
+  },
+  previewPopup: {
+    gap: 16,
+    maxHeight: '80%',
+  },
+  previewHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  closeIcon: {
+    fontSize: 28,
+    lineHeight: 28,
+    color: colors.muted,
+  },
+  descriptionScroll: {
+    flexGrow: 0,
+  },
+  detailsList: {
+    gap: 6,
+    marginTop: 12,
+  },
+  detailsRow: {
+    fontSize: 14,
+    color: colors.muted,
+    lineHeight: 20,
+  },
+  detailsLabel: {
+    fontWeight: '600',
+    color: colors.black,
+  },
+  previewCloseButton: {
+    marginTop: 4,
   },
   popupButton: {
     backgroundColor: colors.black,
