@@ -6,8 +6,11 @@ on:
 jobs:
   push-to-mirror:
     name: Push to mirror
-    if: ${{ github.repository_owner == 'bsukiennik' && github.event.pull_request.head.repo.full_name == github.repository }}
+    if: ${{ github.repository_owner == 'bsukiennik' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
     steps:
       - name: Checkout commit
         uses: actions/checkout@v7

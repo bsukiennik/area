@@ -1,10 +1,6 @@
 name: Images
 
 on:
-  push:
-    branches:
-      - main
-  workflow_dispatch:
   workflow_call:
     outputs:
       backend-image:
@@ -32,17 +28,13 @@ concurrency:
 
 permissions:
   contents: read
+  packages: write
 
 jobs:
-  build:
-    uses: ./.github/workflows/build.yml
-
   backend:
-    needs: build
     uses: ./.github/workflows/artifact-backend.yml
 
   frontend:
-    needs: build
     uses: ./.github/workflows/artifact-frontend.yml
 
   manifest:

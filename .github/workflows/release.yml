@@ -1,11 +1,17 @@
 name: Release
 
 on:
-  pull_request:
-    types:
-      - opened
+  push:
     branches:
-      - 'main'
+      - main
+
+concurrency:
+  group: cd-main
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  packages: write
 
 jobs:
   build:
@@ -14,4 +20,20 @@ jobs:
   push-to-mirror:
     needs: build
     uses: ./.github/workflows/mirror.yml
+    secrets: inherit
+
+  artifacts:
+    needs: push-to-mirror
+    uses: ./.github/workflows/images.yml
+
+  release:
+    needs: artifacts
+    uses: ./.github/workflows/release-mobile.yml
+    secrets: inherit
+
+  deploy:
+    needs: release
+    uses: ./.github/workflows/deploy.yml
+    with:
+      tag: ${{ needs.release.outputs.tag }}
     secrets: inherit
