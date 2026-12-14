@@ -97,7 +97,7 @@ Check constraint — exactly two valid shapes:
 
 There is **no** workflow-execution history table, and `refresh_tokens` is present only as commented-out
 SQL. At MVP, hook de-duplication and execution state are in memory, not persisted (see
-`docs/architecture/overview.md` §5.4 and `docs/change-analysis.md` CH-11).
+`docs/architecture/overview.md` §5.4).
 
 ## Relationship to the API
 

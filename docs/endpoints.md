@@ -86,4 +86,3 @@ These would replace the current single-row workflow model with a general node gr
 - `docs/architecture/overview.md` — runtime flows and component view
 - `docs/database.md` — actual schema
 - `docs/github-webhooks.md` — webhook setup, OAuth scopes and extension guide
-- `docs/plan.md`, `docs/change-analysis.md` — plan and decisions

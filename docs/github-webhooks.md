@@ -59,8 +59,7 @@ their GitHub account: webhook creation can be rejected with
 `403 Must have admin rights to Repository`, and existing connections may need
 their webhook subscriptions rebound to the new connection id. GitHub OAuth Apps
 do not provide refresh tokens; an expired or revoked token also requires
-reauthorization. See `docs/change-analysis.md` CH-03 for the evidence and cost of
-the scope change.
+reauthorization.
 
 ## Endpoints
 
