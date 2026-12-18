@@ -22,9 +22,9 @@ async function fetchConnections() {
   return response.json()
 }
 
-function findGithubLogin(connections: Connection[]) {
-  const github = connections.find((connection) => connection.service === 'GitHub')
-  if (github) return github.account_name
+function findLogin(connections: Connection[], service: string) {
+  const found = connections.find((connection) => connection.service === service)
+  if (found) return found.account_name
   return ''
 }
 
@@ -33,11 +33,13 @@ function Services() {
   const [services, setServices] = useState<Service[]>([])
   const [error, setError] = useState<string | null>(null)
   const [connecting, setConnecting] = useState(false)
-  const [githubLogin, setGithubLogin] = useState('')
+  const [connections, setConnections] = useState<Connection[]>([])
+  const githubLogin = findLogin(connections, 'GitHub')
+  const googleLogin = findLogin(connections, 'Google')
 
   useEffect(() => {
     fetchConnections()
-      .then((connections) => setGithubLogin(findGithubLogin(connections)))
+      .then(setConnections)
       .catch((cause: unknown) => {
         setError(cause instanceof Error ? cause.message : 'Unable to load connections')
       })
@@ -62,7 +64,7 @@ function Services() {
       })
   }, [navigate])
 
-  async function connectGitHub() {
+  async function connectService(provider: 'github' | 'google') {
     const token = getToken()
     if (!token) {
       navigate('/login')
@@ -73,7 +75,7 @@ function Services() {
     setError(null)
 
     try {
-      const response = await fetch(`${API_URL}/providers/oauth/github`, {
+      const response = await fetch(`${API_URL}/providers/oauth/${provider}`, {
         headers: { Authorization: `Bearer ${token}` },
         credentials: 'include',
       })
@@ -81,11 +83,11 @@ function Services() {
         | { url?: string; error?: string }
         | null
       if (!response.ok || !data?.url) {
-        throw new Error(data?.error ?? 'Unable to start the GitHub connection')
+        throw new Error(data?.error ?? 'Unable to start the connection')
       }
       window.location.assign(data.url)
     } catch (cause: unknown) {
-      setError(cause instanceof Error ? cause.message : 'Unable to start the GitHub connection')
+      setError(cause instanceof Error ? cause.message : 'Unable to start the connection')
       setConnecting(false)
     }
   }
@@ -102,11 +104,18 @@ function Services() {
             <span>{service.name}</span>
             {service.name === 'GitHub' ? (
               <div className="service-actions">
-                <button type="button" onClick={connectGitHub} disabled={connecting}>
+                <button type="button" onClick={() => connectService('github')} disabled={connecting}>
                   {connecting ? 'Connecting…' : githubLogin ? 'Connected' : 'Connect'}
                 </button>
                 <span>{githubLogin}</span>
                 <WebhookCreator githubLogin={githubLogin} />
+              </div>
+            ) : service.name === 'Google' ? (
+              <div className="service-actions">
+                <button type="button" onClick={() => connectService('google')} disabled={connecting}>
+                  {connecting ? 'Connecting…' : googleLogin ? 'Connected' : 'Connect'}
+                </button>
+                <span>{googleLogin}</span>
               </div>
             ) : (
               <button type="button" disabled>Connect</button>

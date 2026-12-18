@@ -9,6 +9,7 @@ import (
 
 var statements = []string{
 	`INSERT INTO services (name) VALUES ('GitHub') ON CONFLICT (name) DO NOTHING`,
+	`INSERT INTO services (name) VALUES ('Google') ON CONFLICT (name) DO NOTHING`,
 	`INSERT INTO actions (name, description, service_id)
 		SELECT 'On pull request', 'Triggered when a pull request is opened', id
 		FROM services WHERE name = 'GitHub'

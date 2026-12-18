@@ -165,6 +165,8 @@ func registerRoutes(router *gin.Engine, db *gorm.DB, webhook webhookSetup) {
 	router.POST("/workflows", guard.JwtGuard(), workflows.CreateWorkflow(db))
 	router.GET("/providers/oauth/github", guard.JwtGuard(), providers.ConnectOAuthGithub(db))
 	router.GET("/providers/oauth/github/callback", providers.GithubOAuthCallback(db))
+	router.GET("/providers/oauth/google", guard.JwtGuard(), providers.ConnectOAuthGoogle)
+	router.GET("/providers/oauth/google/callback", providers.GoogleOAuthCallback(db))
 	router.GET("/users/me", guard.JwtGuard(), users.GetMe(db))
 
 	router.POST("/services/github/webhooks", guard.JwtGuard(), webhooks.CreateGithubWebhook(webhook.service))
