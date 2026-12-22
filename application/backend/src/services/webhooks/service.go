@@ -53,7 +53,12 @@ func (s *Service) Create(ctx context.Context, serviceName string, userID uint, i
 		return nil, connectionError(err, serviceName)
 	}
 
-	resource, err := creator.Resolve(ctx, token, input)
+	// Adapters that need to persist data alongside a webhook (for example a
+	// Discord webhook token) can read the authenticated connection id from the
+	// attributes. Clients cannot set it and it is never part of a response.
+	scoped := withConnectionID(input, connection.ID)
+
+	resource, err := creator.Resolve(ctx, token, scoped)
 	if err != nil {
 		return nil, creatorFailure(err)
 	}
@@ -70,7 +75,7 @@ func (s *Service) Create(ctx context.Context, serviceName string, userID uint, i
 		}
 	}
 
-	created, err := creator.Create(ctx, token, input, resource)
+	created, err := creator.Create(ctx, token, scoped, resource)
 	if err != nil {
 		return nil, creatorFailure(err)
 	}
@@ -101,6 +106,21 @@ func (s *Service) Create(ctx context.Context, serviceName string, userID uint, i
 		Active:         created.Active,
 		CreatedAt:      subscription.CreatedAt,
 	}, nil
+}
+
+// withConnectionID copies the adapter input and adds the reserved
+// connection_id attribute. Copying avoids mutating a caller's map.
+func withConnectionID(input contracts.CreateInput, connectionID uint) contracts.CreateInput {
+	attributes := make(map[string]any, len(input.Attributes)+1)
+	for key, value := range input.Attributes {
+		attributes[key] = value
+	}
+	attributes["connection_id"] = strconv.FormatUint(uint64(connectionID), 10)
+	return contracts.CreateInput{
+		Target:     input.Target,
+		Events:     input.Events,
+		Attributes: attributes,
+	}
 }
 
 func connectionError(err error, serviceName string) *ServiceError {

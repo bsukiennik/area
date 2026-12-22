@@ -59,6 +59,49 @@ CREATE TABLE if NOT EXISTS webhook_subscriptions (
         UNIQUE (service_connection_id, repository_id)
 );
 
+-- Discord incoming webhooks installed by AREA. The webhook token is a secret:
+-- it is stored so reactions can post messages, but it is never returned by an
+-- API response. One webhook per Discord connection and channel.
+CREATE TABLE if NOT EXISTS discord_webhooks (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    service_connection_id BIGINT NOT NULL,
+    channel_id BIGINT NOT NULL,
+    channel_name VARCHAR(255) NOT NULL DEFAULT '',
+    webhook_id BIGINT NOT NULL,
+    webhook_token TEXT NOT NULL,
+
+    CONSTRAINT discord_webhooks_connection_fk
+        FOREIGN KEY (service_connection_id)
+        REFERENCES service_connections(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT discord_webhooks_connection_channel_uq
+        UNIQUE (service_connection_id, channel_id)
+);
+
+-- Channels whose messages may trigger AREA workflows for a Discord user.
+-- The bot receives every message in its guilds; this allowlist is what makes
+-- the triggers per-user and per-channel. No credentials are stored here.
+CREATE TABLE if NOT EXISTS discord_channel_subscriptions (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    service_connection_id BIGINT NOT NULL,
+    guild_id BIGINT NOT NULL,
+    channel_id BIGINT NOT NULL,
+    channel_name VARCHAR(255) NOT NULL DEFAULT '',
+
+    CONSTRAINT discord_channel_subscriptions_connection_fk
+        FOREIGN KEY (service_connection_id)
+        REFERENCES service_connections(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT discord_channel_subscriptions_connection_channel_uq
+        UNIQUE (service_connection_id, channel_id)
+);
+
 -- actions table
 CREATE TABLE if NOT EXISTS actions (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
