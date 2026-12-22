@@ -73,9 +73,12 @@ reauthorization.
 The webhooks core is service-agnostic. To add another service, implement
 `contracts.Receiver`, `contracts.Creator` and (if needed)
 `contracts.ConnectionProvider`, then call `registry.Register(receiver, creator)`
-and `reactions` in `main.go`. No core code changes are required. A test in
-`services/webhooks/receiver_test.go` registers a fake "Calendar" service to
-prove this.
+and `reactions` in `main.go`. A receiver may be `nil` for a provider with no
+inbound event webhook; a test in `services/webhooks/receiver_test.go` registers
+a fake "Calendar" service to prove the core is extensible. Adapters that need
+to persist per-connection data can read the reserved `connection_id` attribute
+injected by the core (see the Discord adapter in
+`services/webhooks/discord/creator.go` and `docs/discord-webhooks.md`).
 
 Create request:
 

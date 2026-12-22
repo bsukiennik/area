@@ -25,6 +25,28 @@ definitions:
     - email
     - password
     type: object
+  discordchannels.Subscription:
+    properties:
+      channel_id:
+        type: integer
+      channel_name:
+        type: string
+      created_at:
+        type: string
+      guild_id:
+        type: integer
+      id:
+        type: integer
+      updated_at:
+        type: string
+    type: object
+  discordchannels.createChannelRequest:
+    properties:
+      channel_id:
+        type: string
+    required:
+    - channel_id
+    type: object
   health.Report:
     properties:
       dependencies:
@@ -67,6 +89,22 @@ definitions:
       account_name:
         type: string
       service:
+        type: string
+    type: object
+  providers.InviteGuild:
+    properties:
+      id:
+        type: string
+      name:
+        type: string
+    type: object
+  providers.inviteResponse:
+    properties:
+      guilds:
+        items:
+          $ref: '#/definitions/providers.InviteGuild'
+        type: array
+      url:
         type: string
     type: object
   services.Service:
@@ -260,6 +298,124 @@ paths:
       summary: Get the node catalog
       tags:
       - node-catalog
+  /providers/discord/bot-invite:
+    get:
+      description: Use the saved Discord connection to list the user's servers and
+        build an OAuth2 invite URL from server-side configuration. No bot token is
+        exposed.
+      parameters:
+      - description: Preselect a server and lock the picker
+        in: query
+        name: guild_id
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/providers.inviteResponse'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Build a Discord bot invite link
+      tags:
+      - providers
+  /providers/oauth/discord:
+    get:
+      description: Return the Discord authorization URL. The OAuth state and user
+        ID are saved in the session so the frontend can navigate to it.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Start Discord OAuth connection
+      tags:
+      - providers
+  /providers/oauth/discord/callback:
+    get:
+      description: Validate the session state, exchange the authorization code for
+        an access token, save the service connection and redirect to the frontend
+        /services page with the Discord account details.
+      parameters:
+      - description: OAuth authorization code
+        in: query
+        name: code
+        required: true
+        type: string
+      - description: OAuth state saved in the session
+        in: query
+        name: state
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "303":
+          description: See Other
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "502":
+          description: Bad Gateway
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Complete Discord OAuth connection
+      tags:
+      - providers
   /providers/oauth/github:
     get:
       description: Return the GitHub authorization URL. The OAuth state and user ID
@@ -486,6 +642,175 @@ paths:
       summary: List the user's service connections
       tags:
       - services
+  /services/discord/channels:
+    get:
+      description: Return the Discord channels whose messages may trigger this user's
+        workflows.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/discordchannels.Subscription'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List Discord message channels
+      tags:
+      - discord
+    post:
+      consumes:
+      - application/json
+      description: Verify the channel with Discord's API and add it to the current
+        user's allowlist.
+      parameters:
+      - description: Discord channel id
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/discordchannels.createChannelRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/discordchannels.Subscription'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "502":
+          description: Bad Gateway
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Allow a Discord channel to trigger workflows
+      tags:
+      - discord
+  /services/discord/channels/{channel_id}:
+    delete:
+      parameters:
+      - description: Discord channel id
+        in: path
+        name: channel_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Stop a Discord channel from triggering workflows
+      tags:
+      - discord
+  /services/discord/webhooks:
+    post:
+      consumes:
+      - application/json
+      description: Install an AREA incoming webhook in a Discord channel using the
+        authenticated user's Discord connection and the server-side bot token.
+      parameters:
+      - description: Channel id in target and events [\
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/webhooks.createWebhookRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/webhooks.createWebhookResponse'
+        "400":
+          description: Invalid request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Bot lacks MANAGE_WEBHOOKS
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Connection or channel not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: Webhook already exists
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create a Discord channel webhook
+      tags:
+      - webhooks
   /services/github/webhooks:
     post:
       consumes:
