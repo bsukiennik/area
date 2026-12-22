@@ -13,7 +13,10 @@ import (
 
 const (
 	githubServiceName   = "GitHub"
+	discordServiceName  = "Discord"
 	pullRequestTrigger  = "On pull request"
+	messageTrigger      = "On message"
+	messageEventType    = "message_create"
 	mainBranchCondition = "Branch is main"
 	mainBranch          = "main"
 )
@@ -83,6 +86,11 @@ func MatchForEvent(ctx context.Context, db *gorm.DB, service string, ownerID int
 func triggerAction(service, eventType string) (string, bool) {
 	if service == githubServiceName && eventType == "pull_request" {
 		return pullRequestTrigger, true
+	}
+	// Discord messages arrive from the Gateway listener, never from an HTTP
+	// webhook, but the core still hands them to this matcher as a normal event.
+	if service == discordServiceName && eventType == messageEventType {
+		return messageTrigger, true
 	}
 	return "", false
 }
