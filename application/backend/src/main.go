@@ -12,10 +12,14 @@ import (
 	"main.go/nodecatalog"
 	"main.go/seed"
 	"main.go/services"
+	"main.go/services/discordapi"
+	"main.go/services/discordchannels"
+	"main.go/services/discordgateway"
 	"main.go/services/githubapi"
 	"main.go/services/providers"
-	githubreactions "main.go/services/reactions"
+	reactions "main.go/services/reactions"
 	"main.go/services/webhooks"
+	discordadapter "main.go/services/webhooks/discord"
 	githubadapter "main.go/services/webhooks/github"
 	"main.go/users"
 
@@ -27,8 +31,6 @@ import (
 	"github.com/gin-gonic/gin"
 	_ "github.com/golang-jwt/jwt/v5"
 	"github.com/joho/godotenv"
-	_ "github.com/joho/godotenv"
-	_ "github.com/swaggo/files"
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
 	"gorm.io/driver/postgres"
@@ -115,8 +117,9 @@ type webhookSetup struct {
 	cancel   context.CancelFunc
 }
 
-// setupWebhooks composes the service-agnostic webhook core with the GitHub
-// adapter and starts the background worker.
+// setupWebhooks composes the service-agnostic webhook core with the GitHub and
+// Discord adapters and starts the background worker. Adding another service
+// only needs another registration here; the core has no service-specific logic.
 func setupWebhooks(db *gorm.DB) webhookSetup {
 	githubConfig, err := githubadapter.LoadConfig()
 	if err != nil {
@@ -125,20 +128,40 @@ func setupWebhooks(db *gorm.DB) webhookSetup {
 	}
 	githubClient := githubapi.New(0, githubConfig.APIURL, githubadapter.APIVersion)
 
+	discordConfig, err := discordadapter.LoadConfig()
+	if err != nil {
+		log.Println("Discord webhooks are not configured:", err)
+	}
+	discordClient := discordapi.New(0, discordConfig.APIURL)
+
 	registry := webhooks.NewRegistry()
 	registry.Register(
 		githubadapter.NewReceiver(githubConfig.WebhookSecret),
 		githubadapter.NewCreator(githubClient, githubConfig.WebhookURL, githubConfig.WebhookSecret),
 	)
+	if discordConfig.BotToken != "" {
+		// Discord has no inbound channel-event receiver; only a Creator is
+		// registered. Its incoming webhooks are used by the reaction below.
+		registry.Register(nil, discordadapter.NewCreator(discordClient, db, discordConfig.BotToken))
+	}
 
-	connections := providers.GitHubConnections{}
+	connections := providers.ServiceConnections{}
 	reactionRegistry := webhooks.ReactionRegistry{
-		githubreactions.AddCommentName:         githubreactions.NewAddComment(githubClient),
-		githubreactions.ApprovePullRequestName: githubreactions.NewApprovePullRequest(githubClient),
+		reactions.AddCommentName:         reactions.NewAddComment(githubClient),
+		reactions.ApprovePullRequestName: reactions.NewApprovePullRequest(githubClient),
+		reactions.SendMessageName:        reactions.NewSendMessage(db, discordClient),
 	}
 	worker := webhooks.NewWorker(db, connections, workflows.MatchForEvent, reactionRegistry)
 	ctx, cancel := context.WithCancel(context.Background())
 	go worker.Start(ctx)
+
+	// Discord messages arrive over the Gateway, not through an HTTP webhook.
+	// They enter the same dispatcher as GitHub deliveries and are matched by
+	// the same worker. The per-user allowlist decides which channels count.
+	gateway := discordgateway.New(db, discordConfig.BotToken, worker.Dispatcher())
+	if err := gateway.Start(ctx); err != nil {
+		log.Println("Discord gateway listener not started:", err)
+	}
 
 	service := webhooks.NewService(db, registry, connections)
 	return webhookSetup{service: service, registry: registry, worker: worker, cancel: cancel}
@@ -165,10 +188,18 @@ func registerRoutes(router *gin.Engine, db *gorm.DB, webhook webhookSetup) {
 	router.POST("/workflows", guard.JwtGuard(), workflows.CreateWorkflow(db))
 	router.GET("/providers/oauth/github", guard.JwtGuard(), providers.ConnectOAuthGithub(db))
 	router.GET("/providers/oauth/github/callback", providers.GithubOAuthCallback(db))
+	router.GET("/providers/oauth/discord", guard.JwtGuard(), providers.ConnectOAuthDiscord(db))
+	router.GET("/providers/oauth/discord/callback", providers.DiscordOAuthCallback(db))
+	router.GET("/providers/discord/bot-invite", guard.JwtGuard(), providers.DiscordBotInvite(db))
 	router.GET("/users/me", guard.JwtGuard(), users.GetMe(db))
 
 	router.POST("/services/github/webhooks", guard.JwtGuard(), webhooks.CreateGithubWebhook(webhook.service))
+	router.POST("/services/discord/webhooks", guard.JwtGuard(), webhooks.CreateDiscordWebhook(webhook.service))
 	router.POST("/services/:service/webhooks", guard.JwtGuard(), webhooks.CreateWebhook(webhook.service))
+	router.GET("/services/discord/channels", guard.JwtGuard(), discordchannels.List(db))
+	router.POST("/services/discord/channels", guard.JwtGuard(),
+		discordchannels.CreateChannel(db, discordchannels.NewDiscordResolver(os.Getenv("DISCORD_BOT_TOKEN"))))
+	router.DELETE("/services/discord/channels/:channel_id", guard.JwtGuard(), discordchannels.DeleteChannel(db))
 
 	// External services cannot provide an AREA JWT: their deliveries are
 	// authenticated by the signature checked inside the receiver adapter.
