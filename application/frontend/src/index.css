@@ -288,6 +288,67 @@ body {
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
 }
 
+.discord-menu {
+  width: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.discord-invite {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #E5E7EB;
+  font-size: 13px;
+  color: #4B5563;
+}
+
+.discord-invite label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.discord-invite select {
+  padding: 6px 8px;
+  border: 1px solid #D1D5DB;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.discord-channels {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: #4B5563;
+}
+
+.discord-channels ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 120px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.discord-channels li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.discord-channels li button {
+  padding: 2px 8px;
+  font-size: 12px;
+}
+
 .webhook-menu h2 {
   margin: 0 0 12px;
   font-size: 15px;
