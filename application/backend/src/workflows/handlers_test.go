@@ -31,6 +31,7 @@ func newWorkflowsDB(t *testing.T) *gorm.DB {
 			description TEXT,
 			action_id INTEGER NOT NULL,
 			condition_id INTEGER,
+			condition_keyword VARCHAR(255),
 			reaction_true_id INTEGER,
 			reaction_false_id INTEGER
 		)`,

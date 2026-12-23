@@ -166,6 +166,7 @@ CREATE TABLE if NOT EXISTS workflows (
     description VARCHAR(255),
     action_id BIGINT NOT NULL,
     condition_id BIGINT NULL,
+    condition_keyword VARCHAR(255),
     reaction_true_id BIGINT NULL,
     reaction_false_id BIGINT NULL,
 

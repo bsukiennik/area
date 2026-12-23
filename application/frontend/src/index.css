@@ -209,6 +209,17 @@ body {
   box-shadow: 0 0 0 3px rgba(75, 85, 99, 0.15);
 }
 
+.workflow-node input {
+  display: block;
+  width: 150px;
+  margin-top: 6px;
+  padding: 4px 6px;
+  border: 1px solid #D1D5DB;
+  border-radius: 4px;
+  font-size: 12px;
+  cursor: text;
+}
+
 .workflow-node .react-flow__handle {
   width: 9px;
   height: 9px;

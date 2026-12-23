@@ -87,7 +87,7 @@ func TestResolveGraph(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, _, trueID, falseID, err := resolveGraph(CreateWorkflowRequest{Nodes: tt.nodes, Edges: tt.edges})
+			_, _, trueID, falseID, _, err := resolveGraph(CreateWorkflowRequest{Nodes: tt.nodes, Edges: tt.edges})
 			if tt.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
 					t.Fatalf("expected error containing %q, got %v", tt.wantErr, err)
@@ -101,5 +101,33 @@ func TestResolveGraph(t *testing.T) {
 				t.Errorf("got true=%d false=%d, want true=%d false=%d", trueID, falseID, tt.wantTrue, tt.wantFalse)
 			}
 		})
+	}
+}
+
+func TestResolveGraphConditionKeyword(t *testing.T) {
+	action := WorkflowNode{ID: "a", Type: "action", CatalogID: 1}
+	keyword := "DEPLOY"
+	condition := WorkflowNode{ID: "c", Type: "condition", CatalogID: 2, Keyword: &keyword}
+	trueReaction := WorkflowNode{ID: "t", Type: "reaction", CatalogID: 3}
+	edges := []WorkflowEdge{
+		{Source: "a", Target: "c"},
+		{Source: "c", Target: "t", SourceHandle: "out-1"},
+	}
+
+	_, _, _, _, got, err := resolveGraph(CreateWorkflowRequest{
+		Nodes: []WorkflowNode{action, condition, trueReaction}, Edges: edges,
+	})
+	if err != nil || got == nil || *got != "DEPLOY" {
+		t.Fatalf("keyword = %v, err = %v", got, err)
+	}
+
+	long := strings.Repeat("x", 256)
+	tooLong := condition
+	tooLong.Keyword = &long
+	_, _, _, _, _, err = resolveGraph(CreateWorkflowRequest{
+		Nodes: []WorkflowNode{action, tooLong, trueReaction}, Edges: edges,
+	})
+	if err == nil || !strings.Contains(err.Error(), "255 characters") {
+		t.Fatalf("expected keyword length error, got %v", err)
 	}
 }

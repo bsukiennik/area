@@ -1622,6 +1622,9 @@ const docTemplate = `{
                 "id": {
                     "type": "string"
                 },
+                "keyword": {
+                    "type": "string"
+                },
                 "type": {
                     "type": "string"
                 }

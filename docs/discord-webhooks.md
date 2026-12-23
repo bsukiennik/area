@@ -120,8 +120,24 @@ listener never logs message content or author details, only message and channel
 ids.
 
 `workflows.MatchForEvent` maps `Discord/message_create` to **On message**. A
-workflow with no condition takes its true branch. Keyword/author filtering
-would need a new condition node; it is not part of this change.
+workflow with no condition takes its true branch.
+
+### Condition: Contains keyword
+
+The catalog condition **Contains keyword** (`Discord`) evaluates the
+`message_content` attribute against a keyword configured **per workflow** in
+the `workflows.condition_keyword` column (not on the shared `conditions` table,
+so each user's workflows keep their own keyword):
+
+- comparison is case-insensitive (`strings.Contains` on lowercased strings);
+- an empty or missing keyword takes the false branch, so a workflow with only
+  a true reaction simply does not fire;
+- connect the condition's `out-1` handle to the reaction to run on a match and
+  `out-2` to the reaction to run otherwise.
+
+In the editor, selecting `Discord · Contains keyword` shows a **Keyword** input
+inside the condition node; its value is sent with the workflow graph and
+validated to 255 characters or fewer.
 
 ## Creating the reaction's channel webhook
 

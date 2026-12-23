@@ -34,6 +34,10 @@ var statements = []string{
 		SELECT 'On message', 'Triggered when a message is sent in an allowed Discord channel', id
 		FROM services WHERE name = 'Discord'
 		ON CONFLICT (service_id, name) DO NOTHING`,
+	`INSERT INTO conditions (name, description, service_id)
+		SELECT 'Contains keyword', 'True when a Discord message contains the workflow keyword', id
+		FROM services WHERE name = 'Discord'
+		ON CONFLICT (service_id, name) DO NOTHING`,
 }
 
 func Seed(db *gorm.DB) error {
