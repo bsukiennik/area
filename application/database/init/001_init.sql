@@ -12,8 +12,40 @@ CREATE TABLE if NOT EXISTS users (
 -- services tables
 CREATE TABLE if NOT EXISTS services (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    name VARCHAR(255) NOT NULL UNIQUE
+    name VARCHAR(255) NOT NULL UNIQUE,
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Append-only audit log for state-changing administrative actions. The actor
+-- is the authenticated administrator; details never contain secrets or tokens.
+CREATE TABLE if NOT EXISTS admin_audit_log (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    actor_user_id BIGINT NOT NULL,
+    actor_email VARCHAR(255) NOT NULL,
+    action VARCHAR(64) NOT NULL,
+    target_type VARCHAR(32) NOT NULL,
+    target_id BIGINT NOT NULL,
+    details TEXT,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT admin_audit_log_actor_fk
+        FOREIGN KEY (actor_user_id)
+        REFERENCES users(id)
+        ON DELETE RESTRICT
+);
+
+CREATE OR REPLACE FUNCTION prevent_admin_audit_log_mutation()
+RETURNS TRIGGER AS $$
+BEGIN
+    RAISE EXCEPTION 'admin_audit_log is append-only';
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER admin_audit_log_append_only
+BEFORE UPDATE OR DELETE ON admin_audit_log
+FOR EACH ROW EXECUTE FUNCTION prevent_admin_audit_log_mutation();
 
 CREATE TABLE if NOT EXISTS service_connections (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -204,6 +236,13 @@ CREATE TABLE if NOT EXISTS workflows (
     )
 );
 
+-- Seeded administrator account for ENG-ADMIN. Support signs in with
+-- admin@area.com / Area2026! through POST /login; no database access and no
+-- public admin registration route are needed. The hash is bcrypt of Area2026!.
+INSERT INTO users (email, password_hash, active, role)
+VALUES ('admin@area.com', '$2a$10$QtZVKZdVsGLPBZUggXw/i.kxEx/CHCIVnhzn8vwy/ORqzmyk/QIVC', TRUE, 'admin')
+ON CONFLICT (email) DO NOTHING;
+
 -- updates functions
 CREATE OR REPLACE FUNCTION set_updated_at()
 RETURNS TRIGGER AS $$
@@ -216,6 +255,10 @@ $$ LANGUAGE plpgsql;
 -- triggers
 CREATE TRIGGER set_updated_at_users
 BEFORE UPDATE ON users
+FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER set_updated_at_services
+BEFORE UPDATE ON services
 FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 CREATE TRIGGER set_updated_at_service_connections
