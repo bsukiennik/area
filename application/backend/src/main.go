@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 
+	"main.go/admin"
 	"main.go/auth"
 	"main.go/guard"
 	"main.go/health"
@@ -176,30 +177,44 @@ func serveSwagger(c *gin.Context) {
 }
 
 func registerRoutes(router *gin.Engine, db *gorm.DB, webhook webhookSetup) {
+	jwt := guard.JwtGuardWithDB(db)
+	adminGuard := guard.AdminGuard(db)
+
 	router.POST("/register", auth.Register(db))
 	router.POST("/login", auth.Login(db))
 	router.GET("/health", health.Handler(db))
 	router.GET("/swagger/*any", serveSwagger)
 
-	router.GET("/services", guard.JwtGuard(), services.GetServices(db))
-	router.GET("/services/connections", guard.JwtGuard(), providers.GetConnections(db))
-	router.GET("/node-catalog", guard.JwtGuard(), nodecatalog.GetNodeCatalog(db))
-	router.GET("/workflows", guard.JwtGuard(), workflows.GetWorkflows(db))
-	router.POST("/workflows", guard.JwtGuard(), workflows.CreateWorkflow(db))
-	router.GET("/providers/oauth/github", guard.JwtGuard(), providers.ConnectOAuthGithub(db))
+	router.GET("/services", jwt, services.GetServices(db))
+	router.GET("/services/connections", jwt, providers.GetConnections(db))
+	router.GET("/node-catalog", jwt, nodecatalog.GetNodeCatalog(db))
+	router.GET("/workflows", jwt, workflows.GetWorkflows(db))
+	router.POST("/workflows", jwt, workflows.CreateWorkflow(db))
+	router.GET("/providers/oauth/github", jwt, providers.ConnectOAuthGithub(db))
 	router.GET("/providers/oauth/github/callback", providers.GithubOAuthCallback(db))
-	router.GET("/providers/oauth/discord", guard.JwtGuard(), providers.ConnectOAuthDiscord(db))
+	router.GET("/providers/oauth/discord", jwt, providers.ConnectOAuthDiscord(db))
 	router.GET("/providers/oauth/discord/callback", providers.DiscordOAuthCallback(db))
-	router.GET("/providers/discord/bot-invite", guard.JwtGuard(), providers.DiscordBotInvite(db))
-	router.GET("/users/me", guard.JwtGuard(), users.GetMe(db))
+	router.GET("/providers/discord/bot-invite", jwt, providers.DiscordBotInvite(db))
+	router.GET("/users/me", jwt, users.GetMe(db))
 
-	router.POST("/services/github/webhooks", guard.JwtGuard(), webhooks.CreateGithubWebhook(webhook.service))
-	router.POST("/services/discord/webhooks", guard.JwtGuard(), webhooks.CreateDiscordWebhook(webhook.service))
-	router.POST("/services/:service/webhooks", guard.JwtGuard(), webhooks.CreateWebhook(webhook.service))
-	router.GET("/services/discord/channels", guard.JwtGuard(), discordchannels.List(db))
-	router.POST("/services/discord/channels", guard.JwtGuard(),
+	router.POST("/services/github/webhooks", jwt, webhooks.CreateGithubWebhook(webhook.service))
+	router.POST("/services/discord/webhooks", jwt, webhooks.CreateDiscordWebhook(webhook.service))
+	router.POST("/services/:service/webhooks", jwt, webhooks.CreateWebhook(webhook.service))
+	router.GET("/services/discord/channels", jwt, discordchannels.List(db))
+	router.POST("/services/discord/channels", jwt,
 		discordchannels.CreateChannel(db, discordchannels.NewDiscordResolver(os.Getenv("DISCORD_BOT_TOKEN"))))
-	router.DELETE("/services/discord/channels/:channel_id", guard.JwtGuard(), discordchannels.DeleteChannel(db))
+	router.DELETE("/services/discord/channels/:channel_id", jwt, discordchannels.DeleteChannel(db))
+
+	// ENG-ADMIN: role-gated administration area.
+	router.GET("/admin", adminGuard, admin.Overview(db))
+	router.GET("/admin/users", adminGuard, admin.ListUsers(db))
+	router.GET("/admin/users/:id", adminGuard, admin.GetUser(db))
+	router.PATCH("/admin/users/:id", adminGuard, admin.UpdateUser(db))
+	router.GET("/admin/users/:id/areas", adminGuard, admin.ListUserAreas(db))
+	router.GET("/admin/services", adminGuard, admin.ListServices(db))
+	router.GET("/admin/services/:id", adminGuard, admin.GetService(db))
+	router.PATCH("/admin/services/:id", adminGuard, admin.UpdateService(db))
+	router.GET("/admin/audit", adminGuard, admin.ListAudit(db))
 
 	// External services cannot provide an AREA JWT: their deliveries are
 	// authenticated by the signature checked inside the receiver adapter.
