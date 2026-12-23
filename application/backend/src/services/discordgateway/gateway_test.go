@@ -33,6 +33,12 @@ func gatewayDB(t *testing.T) *gorm.DB {
 	if err := db.AutoMigrate(&discordchannels.Subscription{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
+	if err := db.Exec(`CREATE TABLE services (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, active BOOLEAN NOT NULL DEFAULT TRUE)`).Error; err != nil {
+		t.Fatalf("create services: %v", err)
+	}
+	if err := db.Exec(`INSERT INTO services (id, name, active) VALUES (1, 'Discord', TRUE)`).Error; err != nil {
+		t.Fatalf("seed services: %v", err)
+	}
 	return db
 }
 

@@ -120,6 +120,12 @@ func (l *Listener) handleMessage(session *discordgo.Session, message *discordgo.
 	if !allowed {
 		return
 	}
+	var serviceActive bool
+	if err := l.db.WithContext(ctx).Table("services").
+		Select("active").Where("LOWER(name) = LOWER(?)", serviceName).
+		Row().Scan(&serviceActive); err != nil || !serviceActive {
+		return
+	}
 
 	event := contracts.Event{
 		Service:      serviceName,

@@ -38,6 +38,7 @@ services:
       DISCORD_REDIRECT_URL: ${DISCORD_REDIRECT_URL:-}
       DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:-}
       DISCORD_API_URL: ${DISCORD_API_URL:-}
+      ADMIN_EXECUTIONS_URL: ${ADMIN_EXECUTIONS_URL:-}
     ports:
       - "${PORT:-8080}:${PORT:-8080}"
     healthcheck:

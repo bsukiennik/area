@@ -8,6 +8,7 @@ import (
 
 	"gorm.io/gorm"
 	"main.go/contracts"
+	"main.go/services"
 )
 
 // ServiceError carries the HTTP mapping of an expected use-case failure.
@@ -40,6 +41,10 @@ func (s *Service) Create(ctx context.Context, serviceName string, userID uint, i
 	}
 	// Use the adapter's canonical name for connections, errors and logs.
 	serviceName = creator.Service()
+	active, err := services.ActiveByName(s.DB, serviceName)
+	if err != nil || !active {
+		return nil, &ServiceError{Status: http.StatusServiceUnavailable, Message: serviceName + " service is disabled"}
+	}
 	if err := creator.Validate(input); err != nil {
 		return nil, &ServiceError{Status: http.StatusBadRequest, Message: err.Error()}
 	}
