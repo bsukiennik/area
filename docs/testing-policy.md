@@ -19,7 +19,8 @@ the runtime image.
 ## What we test
 
 - `workflows/` — graph validation, trigger and condition matching, true/false branches, owner scoping.
-- `auth/`, `health/` — register/login/JWT, `/health` OK and `503` on database failure.
+- `auth/`, `health/`, `guard/`, `admin/` — register/login/JWT, active-user and admin-role guards, admin inspection without secrets, disable actions with audit actor/time, and the SYS-OBS execution-record link contract.
+- `seed/` — idempotent service catalog and seeded administrator.
 - `services/webhooks/` — signature verification, event normalization, delivery dedupe, async queue,
   webhook creation (duplicates, expired tokens), reaction dispatch, and a fake "Calendar" service
   proving a new service needs no core changes.

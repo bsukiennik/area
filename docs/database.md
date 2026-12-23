@@ -18,6 +18,21 @@ migration. For the component view and relationships, see `docs/architecture/over
 | `role` | `VARCHAR(20)` | `user` or `admin`; default `user` |
 | `created_at`, `updated_at` | `TIMESTAMPTZ` | default `CURRENT_TIMESTAMP`; `updated_at` maintained by trigger |
 
+An administrator account is seeded on a fresh volume (`admin@area.com`, bcrypt
+hash of `Area2026!`, `role = 'admin'`). `seed.Seed` also inserts it idempotently
+on startup with `ON CONFLICT (email) DO NOTHING`, so pre-existing volumes get
+it without opening the database.
+
+`admin_audit_log` — append-only record of state-changing administrative actions.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `BIGINT` identity | primary key |
+| `actor_user_id`, `actor_email` | `BIGINT`, `VARCHAR(255)` | authenticated administrator who made the change |
+| `action`, `target_type`, `target_id` | `VARCHAR`, `VARCHAR`, `BIGINT` | e.g. `user.update`, `service.update` |
+| `details` | `TEXT` | nullable safe description, never tokens or secrets |
+| `created_at` | `TIMESTAMPTZ` | default `CURRENT_TIMESTAMP`; UPDATE/DELETE rejected by trigger |
+
 ## Services and connections
 
 `services`
@@ -25,7 +40,9 @@ migration. For the component view and relationships, see `docs/architecture/over
 | Column | Type | Notes |
 |---|---|---|
 | `id` | `BIGINT` identity | primary key |
-| `name` | `VARCHAR(255)` | unique, not null; only `GitHub` is seeded at MVP |
+| `name` | `VARCHAR(255)` | unique, not null; `GitHub` and `Discord` are seeded |
+| `active` | `BOOLEAN` | default `true`; disabling stops triggers, reactions and new connections |
+| `created_at`, `updated_at` | `TIMESTAMPTZ` | default `CURRENT_TIMESTAMP`; `updated_at` maintained by trigger |
 
 `service_connections` — an OAuth connection between one user and one service.
 

@@ -27,6 +27,20 @@ later milestone and not yet registered.
 | `GET` | `/providers/oauth/discord/callback` | OAuth `state` in cookie session | Exchange code, store connection, redirect to frontend `/services` |
 | `GET` | `/providers/discord/bot-invite` | Bearer JWT | Build a bot invite URL from env config + saved Discord connection |
 | `GET` | `/users/me` | Bearer JWT | Return the authenticated user's profile |
+| `GET` | `/admin` | Bearer JWT (`admin`) | Administration overview and recent audit entries (`ENG-ADMIN`) |
+| `GET` | `/admin/users` | Bearer JWT (`admin`) | Inspect users without password hashes or tokens |
+| `GET` | `/admin/users/:id` | Bearer JWT (`admin`) | Inspect one user's safe fields and connected service names |
+| `PATCH` | `/admin/users/:id` | Bearer JWT (`admin`) | Enable/disable a user or change role; audited |
+| `GET` | `/admin/users/:id/areas` | Bearer JWT (`admin`) | Inspect a user's AREA definitions without third-party tokens |
+| `GET` | `/admin/services` | Bearer JWT (`admin`) | Inspect services and active state |
+| `GET` | `/admin/services/:id` | Bearer JWT (`admin`) | Inspect one service |
+| `PATCH` | `/admin/services/:id` | Bearer JWT (`admin`) | Enable/disable a service; audited |
+| `GET` | `/admin/audit` | Bearer JWT (`admin`) | List administrative actions with actor and time |
+
+The seeded administrator signs in through the normal `POST /login` with
+`admin@area.com` / `Area2026!`. Admin routes are gated by `guard.AdminGuard`,
+which re-checks the account's `active` flag and role in the database on every
+request, so disabled users' existing JWTs stop working immediately.
 | `POST` | `/services/github/webhooks` | Bearer JWT | Create a GitHub repository webhook |
 | `POST` | `/services/discord/webhooks` | Bearer JWT | Install a Discord channel webhook (bot token with `MANAGE_WEBHOOKS`) |
 | `GET` | `/services/discord/channels` | Bearer JWT | List the Discord channels allowed to trigger workflows |
@@ -64,11 +78,6 @@ These were part of the original API sketch. They are kept for traceability and a
 - `/login/oidc`, `/login/oidc/callback` → OIDC login (issue #52)
 - `PATCH /users/me` → update the current profile (`GET /users/me` is implemented, see above)
 - `/users` → GET all users; `/users/:id` → GET/DELETE a user
-
-### Administration (`ENG-ADMIN`)
-
-- `/register/admin`, `/login/admin` → POST
-- `/admin`, `/admin/users`, `/admin/users/:id`, `/admin/services`, `/admin/services/:id`, `/admin/audit`
 
 ### Services
 
