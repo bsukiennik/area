@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router'
-import { clearToken, getToken } from '../auth.ts'
+import { clearToken, getToken, isAdmin } from '../auth.ts'
 
 function Header()
 {
@@ -17,6 +17,7 @@ function Header()
       <nav className="editor-buttons">
         <Link to="/workflows">Workflows</Link>
         <Link to="/services">Services</Link>
+        {isAdmin() && <Link to="/admin">Admin</Link>}
         <button>Language</button>
         {loggedIn ? (
           <button onClick={logout}>Logout</button>

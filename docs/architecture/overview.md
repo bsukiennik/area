@@ -85,7 +85,8 @@ dependency-inversion boundary; `main.go` is the composition root.
 |---|---|---|
 | `main.go` | Composition root: config, DB, router, webhook wiring, route registration | all feature packages |
 | `auth` | Local registration/login, bcrypt hashes, HS256 JWT generation (24 h) | `gorm`, `jwt` |
-| `guard` | Bearer-JWT middleware; sets `user_id`, `email`, `role` in the Gin context | `jwt` |
+| `guard` | Bearer-JWT middleware (with DB active/role re-check), `AdminGuard`; sets `user_id`, `email`, `role` in the Gin context | `jwt`, `gorm` |
+| `admin` | `ENG-ADMIN` administration area: safe user/service/AREA inspection, disable actions, append-only audit log | `guard`, `gorm` |
 | `users` | `GET /users/me` | `auth` |
 | `services` | Service catalog model and `GET /services` | `gorm` |
 | `providers` | GitHub OAuth start/callback, stored connections, `GET /services/connections` | `services`, `oauth2`, sessions, `gorm` |
@@ -159,7 +160,8 @@ erDiagram
 | Table | Purpose | Notable columns / constraints |
 |---|---|---|
 | `users` | Local accounts | `password_hash`, `role` (`user`/`admin`), `active`; unique `email` |
-| `services` | External service catalog | unique `name`; only `GitHub` seeded at MVP |
+| `services` | External service catalog | unique `name`, `active` flag; `GitHub` and `Discord` seeded |
+| `admin_audit_log` | Append-only administrative action log | actor id/email, action, target, details, timestamp; UPDATE/DELETE rejected by trigger |
 | `service_connections` | Per-user OAuth credentials | `external_account_id`, `account_name`, `access_token`, `token_expires_at`; FK to `users` and `services`, both `ON DELETE CASCADE` |
 | `webhook_subscriptions` | AREA-managed hooks | `webhook_id`, `repository_id`, `repository_name`; unique `(service_connection_id, repository_id)`; no credentials stored here |
 | `actions`, `conditions`, `reactions` | Node catalog | unique `(service_id, name)`, descriptions |
@@ -269,7 +271,23 @@ IDs for the action, condition and both reactions, validates the shape, and store
 `GET /workflows` returns only workflows owned by the authenticated user (`w.owner_id = user_id`).
 `GET /node-catalog` supplies the menus used by the editor.
 
-### 5.6 Health check
+### 5.6 Administration (`ENG-ADMIN`)
+
+The seeded administrator (`admin@area.com`) logs in through `POST /login` like any
+other user. `guard.AdminGuard` re-checks `users.active` and `users.role` from the
+database on every request, so disabling or demoting an admin (or any user)
+invalidates their existing JWT immediately. All `/admin/*` responses are built
+from explicit projections: `password_hash`, `service_connections.access_token`
+and Discord webhook tokens are never selected or returned. State-changing
+actions (`PATCH /admin/users/:id`, `PATCH /admin/services/:id`) write an
+`admin_audit_log` row with actor and timestamp in the same transaction as the
+change. The worker and the Discord Gateway check `services.active` and the
+owner's `users.active` before running reactions, so AREA depending on a disabled
+service or user stop triggering. When SYS-OBS is enabled, the admin AREA view
+links to its execution records through `ADMIN_EXECUTIONS_URL` instead of storing
+or duplicating run data.
+
+### 5.7 Health check
 
 `GET /health` is unauthenticated. It runs `SELECT 1` with a 500 ms bounded context and returns
 `200 {"status":"ok","dependencies":{"database":"ok"}}` or `503` with `database: "error"`. No connection
@@ -280,7 +298,7 @@ still a TCP port check, so a database failure does **not** mark the backend cont
 
 | Concern | Current implementation |
 |---|---|
-| Authentication | Local accounts with bcrypt + HS256 JWT (`JWT_SECRET`); protected routes use `guard.JwtGuard()` |
+| Authentication | Local accounts with bcrypt + HS256 JWT (`JWT_SECRET`); protected routes use `guard.JwtGuardWithDB(db)` (active check), admin routes use `guard.AdminGuard(db)` |
 | Third-party authorization | GitHub OAuth token per user in `service_connections`; no refresh token for GitHub OAuth Apps |
 | Webhook authentication | `X-Hub-Signature-256` HMAC over the raw body with `GITHUB_WEBHOOK_SECRET`; no AREA JWT on receiver routes |
 | Secrets | OAuth client id/secret, webhook secret, JWT and session secrets come from environment variables; `.env.example` holds placeholders only |
@@ -323,7 +341,7 @@ still a TCP port check, so a database failure does **not** mark the backend cont
 4. Catalog rows may advertise conditions or services that the matcher cannot execute; they are skipped.
 5. OAuth access tokens are stored in plaintext in PostgreSQL; the webhook secret is shared by all hooks.
 6. OAuth callback inserts a new `service_connections` row on each completion rather than upserting.
-7. There is no schema migration tool; `001_init.sql` runs only on a fresh volume.
+7. There is no general schema migration tool. `001_init.sql` builds fresh volumes (with the audit append-only trigger); `seed.Seed` applies idempotent `ADD COLUMN IF NOT EXISTS` / `CREATE TABLE IF NOT EXISTS` statements on startup so existing volumes gain `services.active` and `admin_audit_log`.
 8. Docker images run development servers (`go run .`, Vite dev server) rather than compiled production artifacts.
 9. The Compose backend healthcheck checks the TCP port, not `/health`.
 10. Several handlers return raw `err.Error()` on 500; the health endpoint deliberately does not.
