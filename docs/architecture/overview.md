@@ -289,10 +289,21 @@ or duplicating run data.
 
 ### 5.7 Health check
 
-`GET /health` is unauthenticated. It runs `SELECT 1` with a 500 ms bounded context and returns
-`200 {"status":"ok","dependencies":{"database":"ok"}}` or `503` with `database: "error"`. No connection
-string, token, secret or raw error text is returned. Note that the Docker Compose backend healthcheck is
-still a TCP port check, so a database failure does **not** mark the backend container unhealthy.
+`GET /health` is unauthenticated. Checks run in parallel, each with a 250 ms bounded context, so the
+endpoint answers in well under one second even when a dependency hangs. Each dependency is reported
+separately under `dependencies` with `ok`, `error` (required dependency) or `degraded` (optional
+third-party provider):
+
+- `database` (required): `SELECT 1`;
+- `hook_worker` (required): worker goroutine running and its bounded delivery queue not saturated;
+- `discord_gateway` (required when `DISCORD_BOT_TOKEN` is configured): Gateway WebSocket session open;
+- `github_oauth` and `discord_oauth` (optional): credential-free bounded `GET` against `GITHUB_API_URL`
+  (`https://api.github.com`) and `DISCORD_API_URL` (`https://discord.com/api/v10`).
+
+A failure of any required dependency sets `status: "error"` and returns `503`; optional provider failures
+are reported as `degraded` while the aggregate status stays `ok`. No connection string, token, secret or
+raw error text is ever returned. The Docker Compose backend healthcheck calls `/health` with `wget`, so a
+required dependency failure marks the backend container unhealthy.
 
 ## 6. Cross-cutting concerns
 
@@ -343,7 +354,7 @@ still a TCP port check, so a database failure does **not** mark the backend cont
 6. OAuth callback inserts a new `service_connections` row on each completion rather than upserting.
 7. There is no general schema migration tool. `001_init.sql` builds fresh volumes (with the audit append-only trigger); `seed.Seed` applies idempotent `ADD COLUMN IF NOT EXISTS` / `CREATE TABLE IF NOT EXISTS` statements on startup so existing volumes gain `services.active` and `admin_audit_log`.
 8. Docker images run development servers (`go run .`, Vite dev server) rather than compiled production artifacts.
-9. The Compose backend healthcheck checks the TCP port, not `/health`.
+9. Resolved: the Compose backend healthcheck now calls `/health` over HTTP (`wget`), so a required dependency failure marks the container unhealthy.
 10. Several handlers return raw `err.Error()` on 500; the health endpoint deliberately does not.
 11. Reference documents in `docs/` have historically drifted from the code; this document and the
     generated Swagger document should be treated as the current description.

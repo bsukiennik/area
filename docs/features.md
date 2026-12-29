@@ -107,7 +107,7 @@ Create documentation that records all architectural decisions and when each one 
 | Feature | Points | Owner | Status | Note |
 |---|---|---|---|---|
 | `SYS-RELEASE` | 2 | Alexandre | Started | No release automation yet |
-| `SYS-HEALTH` | 1 | Sacha | Partial | `GET /health` checks the database only, in under 500 ms; auth providers and hook worker not checked |
+| `SYS-HEALTH` | 1 | Sacha | Implemented | `GET /health` reports database, hook worker, Discord Gateway (when configured) and GitHub/Discord OAuth API reachability separately; bounded parallel checks (< 1 s), no secrets; Compose backend healthcheck calls `/health` |
 | `ENG-ADMIN` | 2 | Sacha | Implemented | Seeded admin, `/admin/*` role-gated API and tab, disable users/services, safe AREA inspection, append-only audit log |
 | `SEC-AUTH` | 2 | Sacha, Bastien | Partial | bcrypt, JWT and OAuth exist; no reproducible security-evidence package |
 | `SYS-K8S` | 3 | Bastien | Started | No Kubernetes manifests |

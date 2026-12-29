@@ -14,7 +14,7 @@ later milestone and not yet registered.
 |---|---|---|---|
 | `POST` | `/register` | none | Create a local account, return a JWT |
 | `POST` | `/login` | none | Authenticate, return a JWT |
-| `GET` | `/health` | none | Bounded dependency health report (`database` only at MVP) |
+| `GET` | `/health` | none | Bounded parallel health report: database, hook worker, Discord Gateway (if configured), GitHub/Discord OAuth APIs |
 | `GET` | `/swagger/*any` | none | Swagger UI / OpenAPI JSON |
 | `GET` | `/services` | Bearer JWT | List available services |
 | `GET` | `/services/connections` | Bearer JWT | List the current user's service connections |
