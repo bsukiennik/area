@@ -464,7 +464,7 @@
         },
         "/health": {
             "get": {
-                "description": "Report the status of the application dependencies. No AREA authentication is required.",
+                "description": "Report the status of each application dependency. Required failures produce 503; optional third-party providers are reported as degraded. No AREA authentication is required.",
                 "produces": [
                     "application/json"
                 ],

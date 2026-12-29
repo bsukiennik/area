@@ -112,10 +112,12 @@ func newRouter() *gin.Engine {
 }
 
 type webhookSetup struct {
-	service  *webhooks.Service
-	registry *webhooks.Registry
-	worker   *webhooks.Worker
-	cancel   context.CancelFunc
+	service           *webhooks.Service
+	registry          *webhooks.Registry
+	worker            *webhooks.Worker
+	gateway           *discordgateway.Listener
+	discordConfigured bool
+	cancel            context.CancelFunc
 }
 
 // setupWebhooks composes the service-agnostic webhook core with the GitHub and
@@ -165,7 +167,14 @@ func setupWebhooks(db *gorm.DB) webhookSetup {
 	}
 
 	service := webhooks.NewService(db, registry, connections)
-	return webhookSetup{service: service, registry: registry, worker: worker, cancel: cancel}
+	return webhookSetup{
+		service:           service,
+		registry:          registry,
+		worker:            worker,
+		gateway:           gateway,
+		discordConfigured: discordConfig.BotToken != "",
+		cancel:            cancel,
+	}
 }
 
 func serveSwagger(c *gin.Context) {
@@ -182,7 +191,14 @@ func registerRoutes(router *gin.Engine, db *gorm.DB, webhook webhookSetup) {
 
 	router.POST("/register", auth.Register(db))
 	router.POST("/login", auth.Login(db))
-	router.GET("/health", health.Handler(db))
+	router.GET("/health", health.Handler(health.DefaultChecks(health.Options{
+		DB:                db,
+		WorkerHealthy:     webhook.worker.Healthy,
+		GatewayHealthy:    webhook.gateway.Healthy,
+		DiscordConfigured: webhook.discordConfigured,
+		GitHubAPIURL:      os.Getenv("GITHUB_API_URL"),
+		DiscordAPIURL:     os.Getenv("DISCORD_API_URL"),
+	})...))
 	router.GET("/swagger/*any", serveSwagger)
 
 	router.GET("/services", jwt, services.GetServices(db))
