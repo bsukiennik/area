@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"gorm.io/gorm"
@@ -58,6 +59,7 @@ type Worker struct {
 	connections contracts.ConnectionProvider
 	matcher     WorkflowMatcher
 	reactions   ReactionRegistry
+	running     atomic.Bool
 }
 
 func NewWorker(db *gorm.DB, connections contracts.ConnectionProvider, matcher WorkflowMatcher, reactions ReactionRegistry) *Worker {
@@ -75,7 +77,16 @@ func (w *Worker) Dispatcher() Dispatcher { return w.dispatcher }
 
 // Start blocks until the context is cancelled.
 func (w *Worker) Start(ctx context.Context) {
+	w.running.Store(true)
+	defer w.running.Store(false)
 	w.dispatcher.Run(ctx, w.handle)
+}
+
+// Healthy reports whether the worker is running and its bounded queue is not
+// saturated. It is used by the /health endpoint to identify the component
+// that runs the hooks.
+func (w *Worker) Healthy() bool {
+	return w != nil && w.running.Load() && w.dispatcher.Healthy()
 }
 
 func (w *Worker) handle(ctx context.Context, event contracts.Event) {

@@ -11,6 +11,7 @@ import (
 	"log"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/bwmarrin/discordgo"
@@ -36,6 +37,7 @@ type Listener struct {
 	mu      sync.Mutex
 	session *discordgo.Session
 	once    sync.Once
+	running atomic.Bool
 }
 
 func New(db *gorm.DB, token string, sink EventSink) *Listener {
@@ -71,6 +73,7 @@ func (l *Listener) Start(ctx context.Context) error {
 	l.mu.Lock()
 	l.session = session
 	l.mu.Unlock()
+	l.running.Store(true)
 
 	go func() {
 		<-ctx.Done()
@@ -80,11 +83,18 @@ func (l *Listener) Start(ctx context.Context) error {
 	return nil
 }
 
+// Healthy reports whether the Gateway session is open. It is used by the
+// /health endpoint when Discord is configured.
+func (l *Listener) Healthy() bool {
+	return l != nil && l.running.Load()
+}
+
 // Close closes the Gateway session once, even if both the context and the
 // caller request it.
 func (l *Listener) Close() error {
 	var err error
 	l.once.Do(func() {
+		l.running.Store(false)
 		l.mu.Lock()
 		session := l.session
 		l.session = nil
