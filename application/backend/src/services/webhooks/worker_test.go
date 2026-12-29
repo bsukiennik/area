@@ -35,11 +35,17 @@ func newWorkerDB(t *testing.T) *gorm.DB {
 	if err != nil {
 		t.Fatalf("open test database: %v", err)
 	}
-	if err := db.Exec(`CREATE TABLE services (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE)`).Error; err != nil {
+	if err := db.Exec(`CREATE TABLE services (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, active BOOLEAN NOT NULL DEFAULT TRUE)`).Error; err != nil {
 		t.Fatalf("create services: %v", err)
 	}
-	if err := db.Exec(`INSERT INTO services (id, name) VALUES (1, 'GitHub')`).Error; err != nil {
+	if err := db.Exec(`INSERT INTO services (id, name, active) VALUES (1, 'GitHub', TRUE)`).Error; err != nil {
 		t.Fatalf("seed services: %v", err)
+	}
+	if err := db.Exec(`CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, active BOOLEAN NOT NULL DEFAULT TRUE)`).Error; err != nil {
+		t.Fatalf("create users: %v", err)
+	}
+	if err := db.Exec(`INSERT INTO users (id, active) VALUES (7, TRUE)`).Error; err != nil {
+		t.Fatalf("seed users: %v", err)
 	}
 	if err := db.AutoMigrate(&providers.ServiceConnection{}, &WebhookSubscription{}); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -140,6 +146,22 @@ func TestWorkerSkipsWhenNothingShouldRun(t *testing.T) {
 			mutateDB: func(t *testing.T, db *gorm.DB) {
 				if err := db.Exec(`UPDATE services SET name = 'Discord'`).Error; err != nil {
 					t.Fatalf("rename service: %v", err)
+				}
+			},
+		},
+		"service disabled by admin": {
+			matcher: matchingReaction(),
+			mutateDB: func(t *testing.T, db *gorm.DB) {
+				if err := db.Exec(`UPDATE services SET active = FALSE`).Error; err != nil {
+					t.Fatalf("disable service: %v", err)
+				}
+			},
+		},
+		"owner disabled by admin": {
+			matcher: matchingReaction(),
+			mutateDB: func(t *testing.T, db *gorm.DB) {
+				if err := db.Exec(`UPDATE users SET active = FALSE WHERE id = 7`).Error; err != nil {
+					t.Fatalf("disable user: %v", err)
 				}
 			},
 		},

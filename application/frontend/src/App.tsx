@@ -4,6 +4,7 @@ import Services from './pages/services.tsx'
 import Workflows from './pages/workflows.tsx'
 import Login from './pages/login.tsx'
 import Register from './pages/register.tsx'
+import Admin from './pages/admin.tsx'
 // import IsLogin from './pages/islogin.tsx'
 
 function App() {
@@ -16,6 +17,7 @@ function App() {
       <Route path="/editor" element={<Editor />} />
       <Route path="/services" element={<Services />} />
       <Route path="/workflows" element={<Workflows />} />
+      <Route path="/admin" element={<Admin />} />
     </Routes>
   )
 }

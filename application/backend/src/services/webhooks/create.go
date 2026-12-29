@@ -30,7 +30,32 @@ import (
 //	@Failure		500		{object}	map[string]string	"Server error"
 //	@Router			/services/github/webhooks [post]
 func CreateGithubWebhook(service *Service) gin.HandlerFunc {
-	return createWebhookHandler(service, "github")
+	return CreateWebhookFor(service, "github")
+}
+
+// CreateWebhookFor binds a fixed service name to the generic create handler.
+// It lets each provider keep a dedicated route without duplicating logic.
+func CreateWebhookFor(service *Service, serviceName string) gin.HandlerFunc {
+	return createWebhookHandler(service, serviceName)
+}
+
+// CreateDiscordWebhook godoc
+//
+//	@Summary		Create a Discord channel webhook
+//	@Description	Install an AREA incoming webhook in a Discord channel using the authenticated user's Discord connection and the server-side bot token.
+//	@Tags			webhooks
+//	@Accept			json
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			request	body		createWebhookRequest	true	"Channel id in target and events [\"message\"]"
+//	@Success		201		{object}	createWebhookResponse
+//	@Failure		400		{object}	map[string]string	"Invalid request"
+//	@Failure		403		{object}	map[string]string	"Bot lacks MANAGE_WEBHOOKS"
+//	@Failure		404		{object}	map[string]string	"Connection or channel not found"
+//	@Failure		409		{object}	map[string]string	"Webhook already exists"
+//	@Router			/services/discord/webhooks [post]
+func CreateDiscordWebhook(service *Service) gin.HandlerFunc {
+	return CreateWebhookFor(service, "discord")
 }
 
 // CreateWebhook godoc

@@ -16,6 +16,7 @@ import {
   type OnConnect,
   type OnEdgesChange,
   type OnNodesChange,
+  useReactFlow,
 } from '@xyflow/react'
 import '@xyflow/react/style.css'
 import Header from '../components/header.tsx'
@@ -31,6 +32,7 @@ import {
 type WorkflowNodeData = {
   label: string
   catalogId?: number
+  keyword?: string
 }
 
 type WorkflowNode = Node<WorkflowNodeData, NodeKind>
@@ -52,11 +54,24 @@ function ActionNode({ data }: NodeProps<WorkflowNode>) {
   )
 }
 
-function ConditionNode({ data }: NodeProps<WorkflowNode>) {
+function ConditionNode({ data, id }: NodeProps<WorkflowNode>) {
+  const { updateNodeData } = useReactFlow<WorkflowNode>()
+  const needsKeyword = data.label.includes('Contains keyword')
+
   return (
     <div className="workflow-node">
       <Handle type="target" position={Position.Left} id="in" />
       {data.label}
+      {needsKeyword && (
+        <input
+          className="nodrag"
+          value={data.keyword ?? ''}
+          onChange={(event) => updateNodeData(id, { keyword: event.target.value })}
+          placeholder="Keyword"
+          aria-label="Condition keyword"
+          maxLength={255}
+        />
+      )}
       <Handle type="source" position={Position.Right} id="out-1" style={{ top: '35%' }} />
       <Handle type="source" position={Position.Right} id="out-2" style={{ top: '65%' }} />
     </div>
@@ -206,7 +221,11 @@ function Editor() {
         id: crypto.randomUUID(),
         position: { x: 0, y: 0 },
         type: kind,
-        data: { label: `${item.service} · ${item.name}`, catalogId: item.id },
+        data: {
+          label: `${item.service} · ${item.name}`,
+          catalogId: item.id,
+          ...(kind === 'condition' ? { keyword: '' } : {}),
+        },
       },
     ])
     setOpenMenu(null)
@@ -250,6 +269,7 @@ function Editor() {
             id: node.id,
             type: node.type ?? '',
             catalogId: node.data.catalogId,
+            ...(node.type === 'condition' ? { keyword: node.data.keyword ?? '' } : {}),
           })),
           edges: edges.map((edge) => ({
             source: edge.source,

@@ -61,6 +61,11 @@ func (d *ChannelDispatcher) Run(ctx context.Context, handler EventHandler) {
 	}
 }
 
+// Healthy reports whether the bounded queue has room for new deliveries.
+func (d *ChannelDispatcher) Healthy() bool {
+	return d != nil && len(d.events) < cap(d.events)
+}
+
 // Dispatch records the delivery id and queues the event without blocking.
 func (d *ChannelDispatcher) Dispatch(event contracts.Event) bool {
 	if !d.markSeen(event.DeliveryID) {

@@ -33,10 +33,16 @@ services:
       SESSION_SECRET: ${SESSION_SECRET}
       GITHUB_WEBHOOK_URL: ${GITHUB_WEBHOOK_URL:-}
       GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
+      DISCORD_ID: ${DISCORD_ID:-}
+      DISCORD_SECRET: ${DISCORD_SECRET:-}
+      DISCORD_REDIRECT_URL: ${DISCORD_REDIRECT_URL:-}
+      DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:-}
+      DISCORD_API_URL: ${DISCORD_API_URL:-}
+      ADMIN_EXECUTIONS_URL: ${ADMIN_EXECUTIONS_URL:-}
     ports:
       - "${PORT:-8080}:${PORT:-8080}"
     healthcheck:
-      test: ["CMD-SHELL", "nc -z localhost ${PORT:-8080} || exit 1"]
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:${PORT:-8080}/health || exit 1"]
       interval: 5s
       timeout: 3s
       retries: 10

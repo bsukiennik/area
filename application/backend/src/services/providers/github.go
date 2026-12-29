@@ -77,8 +77,13 @@ func GetGithubOAuthURL() (*oauth2.Config, string, error) {
 //	@Success		200	{object}	map[string]string
 //	@Failure		500	{object}	map[string]string
 //	@Router			/providers/oauth/github [get]
-func ConnectOAuthGithub(_ *gorm.DB) gin.HandlerFunc {
+func ConnectOAuthGithub(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		active, err := services.ActiveByName(db, "GitHub")
+		if err != nil || !active {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "GitHub service is disabled"})
+			return
+		}
 		config, state, err := GetGithubOAuthURL()
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "0" + err.Error()})

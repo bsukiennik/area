@@ -24,6 +24,11 @@ var (
 const (
 	AttrPullRequestNumber = "pull_request_number"
 	AttrBaseRef           = "base_ref"
+	AttrAuthorID          = "author_id"
+	AttrAuthorName        = "author_name"
+	AttrGuildID           = "guild_id"
+	AttrGuildName         = "guild_name"
+	AttrMessageContent    = "message_content"
 )
 
 // Event is a verified delivery normalized to a common shape. Service-specific
@@ -48,7 +53,9 @@ type Connection struct {
 
 // CreateInput asks a service adapter to create a webhook. Target is the
 // canonical resource name; Attributes carry service-specific fields such as
-// owner and repository.
+// owner and repository. The core reserves "connection_id" for the id of the
+// authenticated connection; clients cannot set it. Adapters may use it to
+// persist per-connection data such as a Discord webhook token.
 type CreateInput struct {
 	Target     string
 	Events     []string

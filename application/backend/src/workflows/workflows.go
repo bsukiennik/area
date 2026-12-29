@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -15,9 +16,10 @@ import (
 )
 
 type WorkflowNode struct {
-	ID        string `json:"id"`
-	Type      string `json:"type"`
-	CatalogID int64  `json:"catalogId"`
+	ID        string  `json:"id"`
+	Type      string  `json:"type"`
+	CatalogID int64   `json:"catalogId"`
+	Keyword   *string `json:"keyword,omitempty"`
 }
 
 type WorkflowEdge struct {
@@ -51,11 +53,11 @@ func nullID(id int64) sql.NullInt64 {
 	return sql.NullInt64{Int64: id, Valid: id != 0}
 }
 
-func nullDescription(description *string) sql.NullString {
-	if description == nil {
+func nullString(value *string) sql.NullString {
+	if value == nil {
 		return sql.NullString{}
 	}
-	return sql.NullString{String: *description, Valid: true}
+	return sql.NullString{String: *value, Valid: true}
 }
 
 func nullableString(value sql.NullString) *string {
@@ -81,7 +83,7 @@ type workflowRow struct {
 // the workflows table. The rules mirror the CHECK constraint in 001_init.sql:
 // no condition requires reaction_true with no reaction_false, while a
 // condition requires at least one of the two reactions.
-func resolveGraph(req CreateWorkflowRequest) (actionID, conditionID, trueID, falseID int64, err error) {
+func resolveGraph(req CreateWorkflowRequest) (actionID, conditionID, trueID, falseID int64, conditionKeyword *string, err error) {
 	var action, condition *WorkflowNode
 	reactions := make(map[string]WorkflowNode)
 
@@ -89,35 +91,35 @@ func resolveGraph(req CreateWorkflowRequest) (actionID, conditionID, trueID, fal
 		switch node.Type {
 		case "action":
 			if action != nil {
-				return 0, 0, 0, 0, errors.New("A workflow can only have one action")
+				return 0, 0, 0, 0, nil, errors.New("A workflow can only have one action")
 			}
 			current := node
 			action = &current
 		case "condition":
 			if condition != nil {
-				return 0, 0, 0, 0, errors.New("A workflow can only have one condition")
+				return 0, 0, 0, 0, nil, errors.New("A workflow can only have one condition")
 			}
 			current := node
 			condition = &current
 		case "reaction":
 			reactions[node.ID] = node
 		default:
-			return 0, 0, 0, 0, fmt.Errorf("Unknown node type %q", node.Type)
+			return 0, 0, 0, 0, nil, fmt.Errorf("Unknown node type %q", node.Type)
 		}
 	}
 
 	if action == nil {
-		return 0, 0, 0, 0, errors.New("A workflow needs one action")
+		return 0, 0, 0, 0, nil, errors.New("A workflow needs one action")
 	}
 	if action.CatalogID == 0 {
-		return 0, 0, 0, 0, errors.New("The action is missing its catalog item")
+		return 0, 0, 0, 0, nil, errors.New("The action is missing its catalog item")
 	}
 	if condition != nil && condition.CatalogID == 0 {
-		return 0, 0, 0, 0, errors.New("The condition is missing its catalog item")
+		return 0, 0, 0, 0, nil, errors.New("The condition is missing its catalog item")
 	}
 	for _, reaction := range reactions {
 		if reaction.CatalogID == 0 {
-			return 0, 0, 0, 0, errors.New("A reaction is missing its catalog item")
+			return 0, 0, 0, 0, nil, errors.New("A reaction is missing its catalog item")
 		}
 	}
 
@@ -128,14 +130,25 @@ func resolveGraph(req CreateWorkflowRequest) (actionID, conditionID, trueID, fal
 				continue
 			}
 			if trueID != 0 && trueID != reaction.CatalogID {
-				return 0, 0, 0, 0, errors.New("A workflow without a condition can only have one reaction")
+				return 0, 0, 0, 0, nil, errors.New("A workflow without a condition can only have one reaction")
 			}
 			trueID = reaction.CatalogID
 		}
 		if trueID == 0 {
-			return 0, 0, 0, 0, errors.New("A workflow without a condition needs a reaction connected to the action")
+			return 0, 0, 0, 0, nil, errors.New("A workflow without a condition needs a reaction connected to the action")
 		}
-		return action.CatalogID, 0, trueID, 0, nil
+		return action.CatalogID, 0, trueID, 0, nil, nil
+	}
+
+	var keyword *string
+	if condition.Keyword != nil {
+		trimmed := strings.TrimSpace(*condition.Keyword)
+		if len([]rune(trimmed)) > 255 {
+			return 0, 0, 0, 0, nil, errors.New("The condition keyword must be 255 characters or fewer")
+		}
+		if trimmed != "" {
+			keyword = &trimmed
+		}
 	}
 
 	connected := false
@@ -146,7 +159,7 @@ func resolveGraph(req CreateWorkflowRequest) (actionID, conditionID, trueID, fal
 		}
 	}
 	if !connected {
-		return 0, 0, 0, 0, errors.New("The action must be connected to the condition")
+		return 0, 0, 0, 0, nil, errors.New("The action must be connected to the condition")
 	}
 
 	for _, edge := range req.Edges {
@@ -160,23 +173,23 @@ func resolveGraph(req CreateWorkflowRequest) (actionID, conditionID, trueID, fal
 		switch edge.SourceHandle {
 		case "out-1":
 			if trueID != 0 && trueID != reaction.CatalogID {
-				return 0, 0, 0, 0, errors.New("Only one reaction is allowed on the true branch")
+				return 0, 0, 0, 0, nil, errors.New("Only one reaction is allowed on the true branch")
 			}
 			trueID = reaction.CatalogID
 		case "out-2":
 			if falseID != 0 && falseID != reaction.CatalogID {
-				return 0, 0, 0, 0, errors.New("Only one reaction is allowed on the false branch")
+				return 0, 0, 0, 0, nil, errors.New("Only one reaction is allowed on the false branch")
 			}
 			falseID = reaction.CatalogID
 		default:
-			return 0, 0, 0, 0, errors.New("A condition reaction must be connected to out-1 or out-2")
+			return 0, 0, 0, 0, nil, errors.New("A condition reaction must be connected to out-1 or out-2")
 		}
 	}
 	if trueID == 0 && falseID == 0 {
-		return 0, 0, 0, 0, errors.New("A workflow with a condition needs at least one reaction")
+		return 0, 0, 0, 0, nil, errors.New("A workflow with a condition needs at least one reaction")
 	}
 
-	return action.CatalogID, condition.CatalogID, trueID, falseID, nil
+	return action.CatalogID, condition.CatalogID, trueID, falseID, keyword, nil
 }
 
 // GetWorkflows godoc
@@ -286,7 +299,7 @@ func CreateWorkflow(db *gorm.DB) gin.HandlerFunc {
 			return
 		}
 
-		actionID, conditionID, trueID, falseID, err := resolveGraph(req)
+		actionID, conditionID, trueID, falseID, conditionKeyword, err := resolveGraph(req)
 		if err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
@@ -294,10 +307,11 @@ func CreateWorkflow(db *gorm.DB) gin.HandlerFunc {
 
 		var id int64
 		err = db.Raw(`INSERT INTO workflows
-			(owner_id, name, description, action_id, condition_id, reaction_true_id, reaction_false_id)
-			VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-			ownerID, req.Name, nullDescription(req.Description),
-			nullID(actionID), nullID(conditionID), nullID(trueID), nullID(falseID),
+			(owner_id, name, description, action_id, condition_id, condition_keyword, reaction_true_id, reaction_false_id)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+			ownerID, req.Name, nullString(req.Description),
+			nullID(actionID), nullID(conditionID), nullString(conditionKeyword),
+			nullID(trueID), nullID(falseID),
 		).Row().Scan(&id)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})

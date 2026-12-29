@@ -24,6 +24,24 @@ export function clearToken(): void {
   localStorage.removeItem(TOKEN_KEY)
 }
 
+// Decode the JWT payload to read the role for UI gating. Backend AdminGuard is
+// authoritative; this only decides whether to show the Administration link.
+export function currentRole(): string {
+  const token = getToken()
+  if (!token) return ''
+  try {
+    const payload = token.split('.')[1]
+    const decoded = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))) as { role?: string }
+    return decoded.role ?? ''
+  } catch {
+    return ''
+  }
+}
+
+export function isAdmin(): boolean {
+  return currentRole() === 'admin'
+}
+
 export async function authenticate(
   path: 'login' | 'register',
   email: string,

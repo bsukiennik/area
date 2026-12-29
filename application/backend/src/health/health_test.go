@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/driver/sqlite"
@@ -25,14 +26,24 @@ func newDB(t *testing.T) *gorm.DB {
 	return db
 }
 
-func request(t *testing.T, db *gorm.DB) *httptest.ResponseRecorder {
+func okServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(server.Close)
+	return server
+}
+
+func request(t *testing.T, checks ...Check) (*httptest.ResponseRecorder, time.Duration) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
-	router.GET("/health", Handler(db))
+	router.GET("/health", Handler(checks...))
 	rec := httptest.NewRecorder()
+	start := time.Now()
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
-	return rec
+	return rec, time.Since(start)
 }
 
 func decode(t *testing.T, rec *httptest.ResponseRecorder) Report {
@@ -44,20 +55,59 @@ func decode(t *testing.T, rec *httptest.ResponseRecorder) Report {
 	return report
 }
 
+func assertNoLeaks(t *testing.T, body string) {
+	t.Helper()
+	for _, forbidden := range []string{
+		"DATABASE_URL", "postgres://", "sql:", "GITHUB_SECRET",
+		"DISCORD_BOT_TOKEN", "panic", "stack trace",
+	} {
+		if strings.Contains(body, forbidden) {
+			t.Fatalf("response leaks %q: %s", forbidden, body)
+		}
+	}
+}
+
+func testOptions(t *testing.T) Options {
+	t.Helper()
+	github := okServer(t)
+	discord := okServer(t)
+	return Options{
+		DB:            newDB(t),
+		WorkerHealthy: func() bool { return true },
+		GitHubAPIURL:  github.URL,
+		DiscordAPIURL: discord.URL,
+	}
+}
+
 func TestHealthOK(t *testing.T) {
-	rec := request(t, newDB(t))
+	rec, elapsed := request(t, DefaultChecks(testOptions(t))...)
+	if elapsed >= time.Second {
+		t.Fatalf("health took %s, want < 1s", elapsed)
+	}
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 	}
 	report := decode(t, rec)
-	if report.Status != statusOK || report.Dependencies[databaseKey] != statusOK {
+	want := map[string]string{
+		databaseKey:     statusOK,
+		workerKey:       statusOK,
+		githubOAuthKey:  statusOK,
+		discordOAuthKey: statusOK,
+	}
+	if report.Status != statusOK || len(report.Dependencies) != len(want) {
 		t.Fatalf("unexpected report: %+v", report)
 	}
+	for key, status := range want {
+		if report.Dependencies[key] != status {
+			t.Errorf("dependencies[%q] = %q, want %q", key, report.Dependencies[key], status)
+		}
+	}
+	assertNoLeaks(t, rec.Body.String())
 }
 
 func TestHealthDatabaseFailure(t *testing.T) {
-	db := newDB(t)
-	sqlDB, err := db.DB()
+	opts := testOptions(t)
+	sqlDB, err := opts.DB.DB()
 	if err != nil {
 		t.Fatalf("get sql db: %v", err)
 	}
@@ -65,7 +115,10 @@ func TestHealthDatabaseFailure(t *testing.T) {
 		t.Fatalf("close db: %v", err)
 	}
 
-	rec := request(t, db)
+	rec, elapsed := request(t, DefaultChecks(opts)...)
+	if elapsed >= time.Second {
+		t.Fatalf("health took %s, want < 1s", elapsed)
+	}
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusServiceUnavailable, rec.Body.String())
 	}
@@ -73,9 +126,84 @@ func TestHealthDatabaseFailure(t *testing.T) {
 	if report.Status != statusError || report.Dependencies[databaseKey] != statusError {
 		t.Fatalf("unexpected report: %+v", report)
 	}
-	for _, forbidden := range []string{"DATABASE_URL", "postgres://", "sql:", "panic"} {
-		if strings.Contains(rec.Body.String(), forbidden) {
-			t.Fatalf("response leaks %q: %s", forbidden, rec.Body.String())
-		}
+	if report.Dependencies[workerKey] != statusOK {
+		t.Fatalf("worker should still be ok: %+v", report.Dependencies)
 	}
+	assertNoLeaks(t, rec.Body.String())
+}
+
+func TestHealthWorkerFailure(t *testing.T) {
+	opts := testOptions(t)
+	opts.WorkerHealthy = func() bool { return false }
+
+	rec, _ := request(t, DefaultChecks(opts)...)
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want 503; body = %s", rec.Code, rec.Body.String())
+	}
+	report := decode(t, rec)
+	if report.Status != statusError || report.Dependencies[workerKey] != statusError {
+		t.Fatalf("unexpected report: %+v", report)
+	}
+	assertNoLeaks(t, rec.Body.String())
+}
+
+func TestHealthGatewayRequiredWhenConfigured(t *testing.T) {
+	opts := testOptions(t)
+	opts.DiscordConfigured = true
+	opts.GatewayHealthy = func() bool { return false }
+
+	rec, _ := request(t, DefaultChecks(opts)...)
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want 503; body = %s", rec.Code, rec.Body.String())
+	}
+	report := decode(t, rec)
+	if report.Status != statusError || report.Dependencies[gatewayKey] != statusError {
+		t.Fatalf("unexpected report: %+v", report)
+	}
+}
+
+func TestHealthOAuthProvidersAreOptional(t *testing.T) {
+	opts := testOptions(t)
+	bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer bad.Close()
+	opts.GitHubAPIURL = bad.URL
+	opts.DiscordAPIURL = bad.URL
+
+	rec, _ := request(t, DefaultChecks(opts)...)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body = %s", rec.Code, rec.Body.String())
+	}
+	report := decode(t, rec)
+	if report.Status != statusOK ||
+		report.Dependencies[githubOAuthKey] != statusDegraded ||
+		report.Dependencies[discordOAuthKey] != statusDegraded {
+		t.Fatalf("unexpected report: %+v", report)
+	}
+	assertNoLeaks(t, rec.Body.String())
+}
+
+func TestHealthChecksAreBounded(t *testing.T) {
+	opts := testOptions(t)
+	hanging := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+	}))
+	defer hanging.Close()
+	opts.GitHubAPIURL = hanging.URL
+	opts.DiscordAPIURL = hanging.URL
+
+	rec, elapsed := request(t, DefaultChecks(opts)...)
+	if elapsed >= time.Second {
+		t.Fatalf("health took %s, want < 1s", elapsed)
+	}
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body = %s", rec.Code, rec.Body.String())
+	}
+	report := decode(t, rec)
+	if report.Dependencies[githubOAuthKey] != statusDegraded ||
+		report.Dependencies[discordOAuthKey] != statusDegraded {
+		t.Fatalf("unexpected report: %+v", report)
+	}
+	assertNoLeaks(t, rec.Body.String())
 }
