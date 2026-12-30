@@ -26,6 +26,10 @@ var statements = []string{
 		SELECT 'Approve pull request', 'Approve the pull request', id
 		FROM services WHERE name = 'GitHub'
 		ON CONFLICT (service_id, name) DO NOTHING`,
+	`INSERT INTO reactions (name, description, service_id)
+		SELECT 'Send Gmail message', 'Send an email to yourself from your Gmail account', id
+		FROM services WHERE name = 'Google'
+		ON CONFLICT (service_id, name) DO NOTHING`,
 }
 
 func Seed(db *gorm.DB) error {

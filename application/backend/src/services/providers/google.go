@@ -31,7 +31,7 @@ func getGoogleOAuthConfig() (*oauth2.Config, string, error) {
 		ClientID:     googleID,
 		ClientSecret: googleSecret,
 		RedirectURL:  redirectURL,
-		Scopes:       []string{"openid", "email"},
+		Scopes:       []string{"openid", "email", "https://www.googleapis.com/auth/gmail.send"},
 		Endpoint:     endpoints.Google,
 	}
 

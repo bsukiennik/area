@@ -135,6 +135,7 @@ func setupWebhooks(db *gorm.DB) webhookSetup {
 	reactionRegistry := webhooks.ReactionRegistry{
 		githubreactions.AddCommentName:         githubreactions.NewAddComment(githubClient),
 		githubreactions.ApprovePullRequestName: githubreactions.NewApprovePullRequest(githubClient),
+		githubreactions.SendGmailMessageName:   githubreactions.NewSendGmailMessage(db),
 	}
 	worker := webhooks.NewWorker(db, connections, workflows.MatchForEvent, reactionRegistry)
 	ctx, cancel := context.WithCancel(context.Background())

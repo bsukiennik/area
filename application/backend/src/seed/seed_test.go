@@ -6,8 +6,8 @@ import (
 )
 
 func TestStatements(t *testing.T) {
-	if len(statements) != 6 {
-		t.Fatalf("expected 6 seed statements, got %d", len(statements))
+	if len(statements) != 7 {
+		t.Fatalf("expected 7 seed statements, got %d", len(statements))
 	}
 	for i, statement := range statements {
 		if !strings.Contains(strings.ToUpper(statement), "INSERT INTO") {
