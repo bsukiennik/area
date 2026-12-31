@@ -34,6 +34,7 @@ type ServiceConnection struct {
 	ExternalAccountID string     `gorm:"column:external_account_id"`
 	AccountName       string     `gorm:"column:account_name"`
 	AccessToken       string     `gorm:"column:access_token"`
+	RefreshToken      string     `gorm:"column:refresh_token"`
 	TokenExpiresAt    *time.Time `gorm:"column:token_expires_at"`
 	CreatedAt         time.Time  `gorm:"column:created_at"`
 	UpdatedAt         time.Time  `gorm:"column:updated_at"`

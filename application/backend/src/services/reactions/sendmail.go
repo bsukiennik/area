@@ -59,12 +59,7 @@ func findWorkflowOwner(ctx context.Context, db *gorm.DB, workflowID int64) (uint
 }
 
 func findGoogleToken(ctx context.Context, db *gorm.DB, userID uint) (string, error) {
-	connections := providers.GitHubConnections{}
-	connection, err := connections.Get(ctx, db, userID, "Google")
-	if err != nil {
-		return "", err
-	}
-	return connections.ValidToken(connection)
+	return providers.ValidGoogleToken(ctx, db, userID)
 }
 
 func findGoogleEmail(ctx context.Context, db *gorm.DB, userID uint) (string, error) {

@@ -22,6 +22,7 @@ CREATE TABLE if NOT EXISTS service_connections (
     external_account_id VARCHAR(255) NOT NULL,
     account_name VARCHAR(255) NOT NULL,
     access_token TEXT NOT NULL,
+    refresh_token TEXT,
     token_expires_at TIMESTAMP WITH TIME ZONE,
 
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,

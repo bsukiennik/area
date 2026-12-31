@@ -1,6 +1,7 @@
 package providers
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -57,7 +58,7 @@ func ConnectOAuthGoogle(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"url": config.AuthCodeURL(state)})
+	c.JSON(http.StatusOK, gin.H{"url": config.AuthCodeURL(state, oauth2.AccessTypeOffline, oauth2.ApprovalForce)}) //Connexte et vérifie si il doit connecter)
 }
 
 func checkOAuthSession(c *gin.Context) (any, error) {
@@ -129,9 +130,62 @@ func saveGoogleConnection(db *gorm.DB, userID any, user googleUser, token *oauth
 		ExternalAccountID: user.Sub,
 		AccountName:       user.Email,
 		AccessToken:       token.AccessToken,
+		RefreshToken:      token.RefreshToken,
 		TokenExpiresAt:    &token.Expiry,
 	}
 	return db.Create(&connection).Error
+}
+
+func findGoogleConnection(ctx context.Context, db *gorm.DB, userID uint) (*ServiceConnection, error) {
+	var google services.Service
+	if err := db.WithContext(ctx).Where("name = ?", "Google").First(&google).Error; err != nil {
+		return nil, err
+	}
+	var connection ServiceConnection
+	err := db.WithContext(ctx).Where("user_id = ? AND service_id = ?", userID, google.ID).Order("id DESC").First(&connection).Error
+	if err != nil {
+		return nil, err
+	}
+	return &connection, nil
+}
+
+func refreshGoogleTokenIfExpired(ctx context.Context, connection *ServiceConnection) (*oauth2.Token, error) {
+	config, _, err := getGoogleOAuthConfig()
+	if err != nil {
+		return nil, err
+	}
+	oldToken := &oauth2.Token{
+		AccessToken:  connection.AccessToken,
+		RefreshToken: connection.RefreshToken,
+		Expiry:       *connection.TokenExpiresAt,
+	}
+	return config.TokenSource(ctx, oldToken).Token()
+}
+
+func updateGoogleToken(ctx context.Context, db *gorm.DB, connection *ServiceConnection, token *oauth2.Token) error {
+	if token.AccessToken == connection.AccessToken {
+		return nil
+	}
+	return db.WithContext(ctx).Model(connection).Updates(ServiceConnection{
+		AccessToken:    token.AccessToken,
+		RefreshToken:   token.RefreshToken,
+		TokenExpiresAt: &token.Expiry,
+	}).Error
+}
+
+func ValidGoogleToken(ctx context.Context, db *gorm.DB, userID uint) (string, error) {
+	connection, err := findGoogleConnection(ctx, db, userID)
+	if err != nil {
+		return "", err
+	}
+	token, err := refreshGoogleTokenIfExpired(ctx, connection)
+	if err != nil {
+		return "", err
+	}
+	if err := updateGoogleToken(ctx, db, connection, token); err != nil {
+		return "", err
+	}
+	return token.AccessToken, nil
 }
 
 func redirectToServices(c *gin.Context) {
